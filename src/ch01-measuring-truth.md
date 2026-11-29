@@ -1,33 +1,36 @@
 # Chapter 1 — Your Averages Are Lying to You
 
+> *"Average latency is 12 microseconds! Please ignore the 99.99th percentile; it is statistically shy."*  
+> — **Every Dashboard Built by Someone Not on PagerDuty**
+
 ## The 3 AM Crime Scene
 
-Your dashboard is glowing a soothing, peaceful green: **Average Latency: 12 µs.**
+Your Grafana dashboard is glowing a soothing, corporate-approved green: **Average Latency: 12 µs.**
 
-Meanwhile, the trading desk is screaming into Slack because orders are missing fills every few seconds. You swear the server is fast. You show them the graph. They show you the P&L.
+Meanwhile, the trading desk is drafting your obituary in Slack because orders are missing fills every few seconds. You swear the server is fast. You paste the screenshot of your serene green line. They paste the screenshot of the P&L.
 
-Both of you are looking at the same machine. Your dashboard is just committing statistical fraud.
+Both of you are looking at the exact same machine. Your dashboard is just committing statistical fraud.
 
 > **The Street Analogy (Bill Gates Walks Into a Coffee Shop):**
-> Nine people sit in a coffee shop with a net worth of $50,000 each. Bill Gates walks in. Suddenly, the **average** person in the shop is a billionaire—even though 9 out of 10 people still can't afford a yacht.
+> Nine people sit in a coffee shop with a net worth of $50,000 each. Bill Gates walks in to buy a latte. Suddenly, the **average** person in the shop is a billionaire—even though 9 out of 10 people still flinch when the barista asks about oat milk.
 >
-> **Mean latency** pulls the exact same trick: one extreme outlier drags the summary number away from reality, or 999 fast requests bury the 1 catastrophic stall that broke your SLA (service-level agreement).
+> **Mean latency** runs the exact same scam: one extreme outlier drags the summary number into fantasy land, or 999 breezy requests bury the 1 catastrophic stall that just blew past your SLA (service-level agreement).
 
 ---
 
 ## 1.1 Tail Latency: Where Production Actually Lives
 
-If your service handles **10,000 messages per second**, a **p99.99** (1-in-10,000) stall hits **~1× every second on average**. That's not an "edge case"—that's your product's heartbeat. *(Rule of thumb: to estimate p99.99 honestly, collect at least $10^6$ samples in a log-bucket histogram like HdrHistogram.)*
+If your service handles **10,000 messages per second**, a **p99.99** (1-in-10,000) stall hits **~1× every second on average**. Calling that an "edge case" is like calling a flat tire every mile a "minor vibration." That's not an edge case—that's your system's resting pulse. *(Rule of thumb: to estimate p99.99 honestly, collect at least $10^6$ samples in a log-bucket histogram like HdrHistogram—not a 500-sample array you averaged in Python.)*
 
 <div class="diagram-card">
   <img src="assets/ch01-tail-latency.svg" alt="Average latency vs p99 and p99.99 tail cliff">
-  <div class="diagram-caption">Your mean says "promote this engineer." Your p99.99 says "revoke their prod access."</div>
+  <div class="diagram-caption">Your mean says "promote this engineer." Your p99.99 says "revoke their prod access and change the Wi-Fi password."</div>
 </div>
 
 | Percentile | Meaning | At 10,000 req/s, exceeds ~... | Who cares? |
 |---|---|---|---|
-| **p50 (median)** | Half faster, half slower | 5,000× / sec | Marketing decks |
-| **p99** | Worst 1 in 100 | **100× / sec** | Backend teams |
+| **p50 (median)** | Half faster, half slower | 5,000× / sec | Marketing decks & conference slides |
+| **p99** | Worst 1 in 100 | **100× / sec** | Backend teams who like sleep |
 | **p99.9** | Worst 1 in 1,000 | **10× / sec** | Latency-sensitive services |
 | **p99.99** | Worst 1 in 10,000 | **1× / sec** | HFT / Exchange gateways |
 
@@ -35,7 +38,7 @@ If your service handles **10,000 messages per second**, a **p99.99** (1-in-10,00
 
 ## 1.2 Coordinated Omission: The Benchmark That Cheats for You
 
-Here is the #1 bug in homemade benchmarks—even ones written by 15-year veterans:
+Here is the #1 bug in homemade benchmarks—even ones written by 15-year veterans who should know better:
 
 ```text
 // PSEUDOCODE: How almost everyone writes a benchmark (WRONG)
@@ -45,11 +48,11 @@ for i in 1..100_000:
     record(now() - t0)
 ```
 
-If your server freezes for 50 ms, your loop waits politely before sending the next request. You record **one** bad sample and **zero** queued victims. In real life, the stock exchange does *not* pause while your kernel naps.
+If your server freezes for 50 ms, your client loop politely folds its hands and waits before sending the next request. You record **one** sad sample and **zero** queued victims—as if the stock exchange graciously paused global markets while your kernel took a nap. Your benchmark isn't measuring your server; it's measuring how empathetic your test harness is.
 
 <div class="diagram-card">
   <img src="assets/ch01-coordinated-omission.svg" alt="Closed-loop coordinated omission vs open-loop measurement">
-  <div class="diagram-caption">Closed-loop benchmarks test how polite your client is. Open-loop benchmarks test how honest your server is.</div>
+  <div class="diagram-caption">Closed-loop benchmarks measure how polite your client is. Open-loop benchmarks measure how long your server survives contact with reality.</div>
 </div>
 
 ```c
@@ -78,18 +81,18 @@ for (int i = 0; i < N; ++i) {
 
 ## 1.3 Which Stopwatch Is Lying Least?
 
-Not all clocks are created equal. Pick the wrong one and you'll either waste hundreds of nanoseconds trapping into the kernel, or record `-3,200 ns` when **NTP** (Network Time Protocol) steps your wall clock backward.
+Not all clocks are created equal. Pick the wrong one and you'll either burn hundreds of nanoseconds trapping into the kernel, or record `-3,200 ns` when **NTP** (Network Time Protocol) steps your wall clock backward—congratulations, your parser apparently finished before the packet arrived.
 
-*(Quick glossary: **vDSO** is a tiny kernel-mapped page in your process so Linux can read the clock in ~20 ns without a real syscall; **C-states** are CPU power-saving naps.)*
+*(Quick glossary: **vDSO** is a tiny kernel-mapped page inside your process so Linux can read the clock in ~20 ns without paying for a real syscall; **C-states** are CPU power-saving naps.)*
 
 <div class="diagram-card">
   <img src="assets/ch01-clock-hierarchy.svg" alt="Clock ladder from CLOCK_REALTIME to NIC HW timestamps">
-  <div class="diagram-caption">Use CLOCK_MONOTONIC_RAW by default, fenced RDTSCP for sub-100 ns micro-work, and NIC hardware timestamps when packets cross the wire.</div>
+  <div class="diagram-caption">Default to CLOCK_MONOTONIC_RAW, use fenced RDTSCP for sub-100 ns micro-work, and let NIC hardware timestamps settle arguments over the wire.</div>
 </div>
 
 ### The `RDTSC` Reordering Trap (Why Unfenced Timers Lie)
 
-Modern CPUs execute instructions **out of order** (Chapter 3). If you put a bare `rdtsc` before and after your function, the CPU can literally run `rdtsc` *early* or *late*—measuring air instead of your code!
+Modern CPUs execute instructions **out of order** (Chapter 3). Slap a bare `rdtsc` before and after your function, and the CPU (plus your compiler) will gleefully reorder `rdtsc` *early* or *late*—measuring pure, artisanal vacuum instead of your code.
 
 ```c
 #include <stdint.h>
@@ -118,17 +121,17 @@ static inline uint64_t rdtsc_end(void) {
 // In your harness: asm volatile("" : "+r"(out) : : "memory");  // force compiler to keep result
 ```
 
-> **Linux Sanity Checks (run before trusting any timer):**
+> **Linux Sanity Checks (run before trusting a single nanosecond):**
 > 1. `grep -o 'constant_tsc\|nonstop_tsc' /proc/cpuinfo | sort -u` — you want **both** (constant rate + doesn't stop in C-states).
-> 2. `cat /sys/devices/system/clocksource/clocksource0/current_clocksource` — must say `tsc` (if it fell back to `hpet`, your "20 ns vDSO" silently became a ~1 µs syscall!).
+> 2. `cat /sys/devices/system/clocksource/clocksource0/current_clocksource` — must say `tsc`. If Linux quietly fell back to `hpet`, your "20 ns vDSO" just turned into a ~1 µs syscall and your profiler is now your biggest bottleneck.
 
 ---
 
 ## 1.4 `perf`: Stop Guessing, Interrogate the Silicon
 
-Before you "optimize" a single line of code, ask the CPU's built-in hardware counters (**PMU** — Performance Monitoring Unit) what actually hurt.
+Before you "optimize" a single line of code based on vibes, ask the CPU's built-in hardware counters (**PMU** — Performance Monitoring Unit) where the crime actually happened.
 
-*(Note: Most x86 cores have 4–8 general hardware counters; requesting too many events at once causes `perf` to time-share/multiplex them. Keep groups small, or run `perf stat --topdown` on modern Intel/AMD CPUs.)*
+*(Note: Most x86 cores only have 4–8 general hardware counters; ask for 20 events at once and `perf` starts time-sharing/multiplexing them, turning hard facts into fuzzy estimates. Keep groups small, or run `perf stat --topdown` on modern Intel/AMD CPUs.)*
 
 ```bash
 # Group 1 (Pipeline & Branches):
@@ -145,10 +148,10 @@ perf stat -e L1-dcache-load-misses,LLC-load-misses,dTLB-load-misses ./my_app
 | **L1 / LLC load misses** | Rising LLC misses = expensive DRAM/remote-NUMA trips | Ch 5 & 6 (Caches/NUMA) |
 | **dTLB load misses** | High misses = hardware page-table walks (try Huge Pages!) | Ch 7 (Virtual Memory) |
 
-And when you suspect the OS—not the CPU—is stalling you:
+And when you suspect the OS—not the CPU—is mugging your thread in broad daylight:
 
 ```bash
-strace -fc ./my_app                           # Did a "lock-free" hot path make 50,000 syscalls?
+strace -fc ./my_app                           # Did your "lock-free" hot path make 50,000 syscalls?
 grep ctxt /proc/<pid>/status                  # Sample before & after: rising nonvoluntary_ctxt_switches = preempted!
 ```
 
@@ -156,7 +159,7 @@ grep ctxt /proc/<pid>/status                  # Sample before & after: rising no
 
 ## Chapter 1 Pocket Summary
 
-* **Mean lies;** collect $\ge 10^6$ samples and report **p50 / p99 / p99.9 / p99.99** (e.g., HdrHistogram).
-* **Closed-loop benchmarks hide freezes;** use open-loop pacing (or at minimum scheduled-arrival correction).
+* **Mean lies;** collect $\ge 10^6$ samples and report **p50 / p99 / p99.9 / p99.99** (e.g., HdrHistogram). Anyone bragging about their average latency is hiding a body in the tail.
+* **Closed-loop benchmarks hide freezes;** use open-loop pacing (or at minimum scheduled-arrival correction) so your client stops covering for your server.
 * **Never time intervals with `CLOCK_REALTIME`;** use `CLOCK_MONOTONIC_RAW` (verify `clocksource == tsc`), fenced `LFENCE; RDTSC; LFENCE` / `RDTSCP; LFENCE`, or NIC HW timestamps + PTP (`phc2sys`).
-* **Measure with `perf stat` first.** Intuition without counters is just astrology with a compiler.
+* **Measure with `perf stat` first.** Intuition without hardware counters is just astrology with a compiler.

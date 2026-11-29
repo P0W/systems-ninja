@@ -17,6 +17,7 @@ edit-url-template = "https://github.com/P0W/systems-ninja/edit/main/{path}"
 site-url = "/systems-ninja/"
 no-section-label = false
 additional-css = ["theme/custom.css"]
+additional-js = ["theme/chapter-chrome.js"]
 
 [output.html.fold]
 enable = true

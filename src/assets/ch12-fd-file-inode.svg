@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" width="920" height="460">
+  <defs>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.6"/>
+    </pattern>
+    <filter id="sketch" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="12" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L10,5 L0,9 z" fill="#1e293b"/>
+    </marker>
+    <style>
+      .hand { font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive; }
+      .mono { font-family: 'Consolas', 'Cascadia Mono', monospace; }
+      .sans { font-family: 'Segoe UI', system-ui, sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Warm paper background + dot grid -->
+  <rect width="920" height="460" rx="12" fill="#fffdf7"/>
+  <rect width="920" height="460" rx="12" fill="url(#dots)"/>
+  <rect x="8" y="8" width="904" height="444" rx="10" fill="none" stroke="#1e293b" stroke-width="2" filter="url(#sketch)"/>
+
+  <!-- Title -->
+  <text x="460" y="34" text-anchor="middle" class="hand" font-size="20.5" font-weight="bold" fill="#0f172a">Linux's 3-Table VFS Chain: FD → struct file → inode (and dentry!)</text>
+  <text x="460" y="54" text-anchor="middle" class="sans" font-size="12" fill="#475569">An fd is NOT an inode: dup()/fork() share one cursor, separate open() gets its own, and filenames don't live in inodes</text>
+
+  <!-- ==================== SHAPES (SKETCH FILTERED) ==================== -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="1.8">
+    <!-- Column 1: Per-Process FD Tables -->
+    <rect x="24" y="68" width="210" height="124" rx="8" fill="#e0f2fe"/>
+    <rect x="34" y="114" width="190" height="22" rx="4" fill="#dcfce7" stroke-width="1.2"/>
+    <rect x="34" y="140" width="190" height="22" rx="4" fill="#dcfce7" stroke-width="1.2"/>
+
+    <rect x="24" y="202" width="210" height="56" rx="8" fill="#e0f2fe"/>
+    <rect x="34" y="228" width="190" height="22" rx="4" fill="#dcfce7" stroke-width="1.2"/>
+
+    <rect x="24" y="268" width="210" height="56" rx="8" fill="#e0f2fe"/>
+    <rect x="34" y="294" width="190" height="22" rx="4" fill="#fef9c3" stroke-width="1.2"/>
+
+    <!-- Column 2: System-Wide Open File Descriptions (struct file) -->
+    <rect x="276" y="68" width="246" height="136" rx="8" fill="#fef3c7"/>
+    <rect x="276" y="216" width="246" height="108" rx="8" fill="#fef9c3"/>
+
+    <!-- Column 3: dentry + inode + disk extents -->
+    <rect x="564" y="68" width="332" height="84" rx="8" fill="#ede9fe"/>
+    <rect x="564" y="168" width="332" height="156" rx="8" fill="#dcfce7"/>
+    <rect x="752" y="198" width="134" height="116" rx="6" fill="#f1f5f9" stroke-width="1.4"/>
+
+    <!-- Bottom Payoff Banner -->
+    <rect x="24" y="338" width="872" height="104" rx="8" fill="#fee2e2"/>
+  </g>
+
+  <!-- ==================== ARROWS (SKETCH FILTERED) ==================== -->
+  <g fill="none" stroke="#1e293b" stroke-width="1.7" marker-end="url(#arr)" filter="url(#sketch)">
+    <!-- Process A fd 3 -> struct file #1 -->
+    <path d="M224,125 L273,118"/>
+    <!-- Process A fd 4 (dup) -> struct file #1 -->
+    <path d="M224,151 L273,146"/>
+    <!-- Process B fd 3 (fork) -> struct file #1 -->
+    <path d="M224,239 L250,239 L250,176 L273,176"/>
+    <!-- Process C fd 3 (2nd open) -> struct file #2 -->
+    <path d="M224,305 L254,305 L254,274 L273,274"/>
+
+    <!-- struct file #1 -> inode #4821 -->
+    <path d="M522,166 L544,166 L544,218 L561,218"/>
+    <!-- struct file #2 -> inode #4821 -->
+    <path d="M522,276 L561,276"/>
+    <!-- dentry -> inode #4821 -->
+    <path d="M730,152 L730,165"/>
+  </g>
+
+  <!-- ==================== TEXT (CRISP, UNFILTERED) ==================== -->
+
+  <!-- Column 1: Process A -->
+  <text x="34" y="86" class="hand" font-size="12.5" font-weight="bold" fill="#0369a1">1. Process A: files_struct</text>
+  <text x="38" y="104" class="mono" font-size="10.5" fill="#475569">fd 0, 1, 2 → stdin / out / err</text>
+  <text x="40" y="129" class="mono" font-size="11" font-weight="bold" fill="#0f172a">fd 3  |  FD_CLOEXEC</text>
+  <text x="40" y="155" class="mono" font-size="11" font-weight="bold" fill="#0f172a">fd 4  |  dup(3)</text>
+  <text x="34" y="182" class="sans" font-size="10.5" font-weight="bold" fill="#0369a1">FD_CLOEXEC lives here (per-FD)</text>
+
+  <!-- Column 1: Process B (fork) -->
+  <text x="34" y="220" class="hand" font-size="12" font-weight="bold" fill="#0369a1">Process B (fork() child)</text>
+  <text x="40" y="243" class="mono" font-size="11" font-weight="bold" fill="#0f172a">fd 3  |  inherited fd</text>
+
+  <!-- Column 1: Process C (separate open) -->
+  <text x="34" y="286" class="hand" font-size="12" font-weight="bold" fill="#854d0e">Process C (2nd open())</text>
+  <text x="40" y="309" class="mono" font-size="11" font-weight="bold" fill="#0f172a">fd 3  |  new open()</text>
+
+  <!-- Column 2: struct file #1 -->
+  <text x="288" y="87" class="hand" font-size="12.5" font-weight="bold" fill="#92400e">2. struct file #1 (Shared!)</text>
+  <text x="288" y="109" class="mono" font-size="11" font-weight="bold" fill="#991b1b">f_pos   = 4096   ← offset!</text>
+  <text x="288" y="128" class="mono" font-size="10.5" fill="#0f172a">f_flags = O_RDWR | O_APPEND</text>
+  <text x="288" y="147" class="mono" font-size="10.5" fill="#0f172a">f_count = 3  (A:3, A:4, B:3)</text>
+  <text x="288" y="166" class="mono" font-size="10.5" fill="#166534">f_inode → inode #4821</text>
+  <text x="288" y="191" class="sans" font-size="10.8" font-weight="bold" fill="#92400e">dup()/fork() share ONE cursor!</text>
+
+  <!-- Column 2: struct file #2 -->
+  <text x="288" y="235" class="hand" font-size="12.5" font-weight="bold" fill="#854d0e">struct file #2 (Independent)</text>
+  <text x="288" y="256" class="mono" font-size="11" font-weight="bold" fill="#0369a1">f_pos   = 0      ← own offset</text>
+  <text x="288" y="275" class="mono" font-size="10.5" fill="#0f172a">f_flags = O_RDONLY|O_NONBLOCK</text>
+  <text x="288" y="294" class="mono" font-size="10.5" fill="#0f172a">f_count = 1  (C:3 only)</text>
+  <text x="288" y="314" class="sans" font-size="10.8" font-weight="bold" fill="#854d0e">2nd open() → separate struct file</text>
+
+  <!-- Column 3: struct dentry -->
+  <text x="576" y="86" class="hand" font-size="12.5" font-weight="bold" fill="#5b21b6">4. struct dentry (Directory Entry Cache)</text>
+  <text x="576" y="108" class="mono" font-size="10.8" fill="#0f172a">"order.log"        → inode #4821</text>
+  <text x="576" y="125" class="mono" font-size="10.8" fill="#0f172a">"order_backup.log" → inode #4821 (hard link!)</text>
+  <text x="576" y="143" class="sans" font-size="10.8" font-weight="bold" fill="#5b21b6">Filenames live in dentry — NEVER inside inode!</text>
+
+  <!-- Column 3: struct inode -->
+  <text x="576" y="187" class="hand" font-size="12.5" font-weight="bold" fill="#166534">3. struct inode #4821 (VFS / On-Disk)</text>
+  <text x="576" y="210" class="mono" font-size="10.8" fill="#0f172a">i_ino   = 4821</text>
+  <text x="576" y="228" class="mono" font-size="10.8" fill="#0f172a">i_mode  = 0644 (rw-r--r--)</text>
+  <text x="576" y="246" class="mono" font-size="10.8" fill="#0f172a">i_uid/g = 1000 : 1000</text>
+  <text x="576" y="264" class="mono" font-size="10.8" fill="#0f172a">i_size  = 12 MB</text>
+  <text x="576" y="282" class="mono" font-size="10.8" font-weight="bold" fill="#166534">i_nlink = 2  (hard links)</text>
+  <text x="576" y="300" class="mono" font-size="10.5" fill="#475569">mtime / ctime / atime</text>
+  <text x="576" y="317" class="sans" font-size="10.8" font-weight="bold" fill="#991b1b">NO filename stored here!</text>
+
+  <!-- Disk Extents sub-box -->
+  <text x="819" y="216" text-anchor="middle" class="hand" font-size="11.5" font-weight="bold" fill="#1e293b">Extent Pointers</text>
+  <text x="819" y="238" text-anchor="middle" class="mono" font-size="10.2" fill="#0f172a">[blk 9012..9512]</text>
+  <text x="819" y="256" text-anchor="middle" class="mono" font-size="10.2" fill="#0f172a">[blk 1400..1900]</text>
+  <text x="819" y="274" text-anchor="middle" class="mono" font-size="10.2" fill="#0f172a">[blk 4420..8800]</text>
+  <text x="819" y="300" text-anchor="middle" class="sans" font-size="11" font-weight="bold" fill="#166534">→ Real Disk Blocks</text>
+
+  <!-- Bottom Interview Payoff Banner -->
+  <text x="40" y="360" class="hand" font-size="14" font-weight="bold" fill="#991b1b">The 3 AM Interview Payoff: Why unlink("huge.log") Doesn't Free 80 GB of Disk!</text>
+  <text x="40" y="383" class="sans" font-size="12" fill="#1e293b"><tspan class="mono" font-weight="bold">rm</tspan> / <tspan class="mono" font-weight="bold">unlink()</tspan> ONLY deletes the <tspan class="mono">dentry</tspan> name and drops <tspan class="mono" font-weight="bold">i_nlink</tspan> (1 → 0). The file vanishes from <tspan class="mono">ls</tspan>, yet <tspan class="mono">df</tspan> still screams 100% full!</text>
+  <text x="40" y="404" class="sans" font-size="12" fill="#1e293b">Linux frees the inode &amp; disk blocks ONLY when BOTH <tspan class="mono" font-weight="bold" fill="#991b1b">i_nlink == 0</tspan> AND open <tspan class="mono" font-weight="bold" fill="#991b1b">struct file</tspan> refcount (<tspan class="mono" font-weight="bold">f_count</tspan>) == 0.</text>
+  <text x="40" y="427" class="mono" font-size="11.5" font-weight="bold" fill="#991b1b">Daemon still holds fd 3 → blocks stay pinned until close() or restart!  (Hunt ghosts with: lsof +L1)</text>
+</svg>

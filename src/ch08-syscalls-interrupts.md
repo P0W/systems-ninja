@@ -1,58 +1,61 @@
 # Chapter 8 — Crossing the Border Wall
 
+> *"One `write()` per 64-byte record keeps the loop super clean."*  
+> — **A Border-Control Officer Reviewing 1,000,000 Identical Passports**
+
 ## The 3 AM Crime Scene
 
-A junior engineer writes a sleek C audit logger that writes 1 million 64-byte binary records to disk.
-* Engineer A calls `write(fd, &rec, 64)` inside the `for` loop. Runtime: **~420 milliseconds**.
-* Engineer B copies records into a 64 KB stack buffer and calls `write(fd, buf, 65536)` only when full. Runtime: **~8 milliseconds**—**>50× faster** for the exact same 64 MB of bytes!
+A well-meaning junior engineer writes a "clean, idiomatic" C audit logger that dumps 1 million 64-byte binary records to disk.
+* Engineer A calls `write(fd, &rec, 64)` right inside the `for` loop. Runtime: **~420 milliseconds**.
+* Engineer B copies records into a 64 KB stack buffer and calls `write(fd, buf, 65536)` only when it fills up. Runtime: **~8 milliseconds**—**>50× faster** for the exact same 64 MB of bytes!
 
-Same CPU. Same SSD. Same Linux kernel. The only difference? Engineer A crossed the **Ring 3 → Ring 0 border wall** 1,000,000 times, while Engineer B crossed it **1,024 times**.
+Same CPU. Same SSD. Same Linux kernel. The only difference? Engineer A cleared customs at the **Ring 3 → Ring 0 border wall** 1,000,000 times, while Engineer B crossed it **1,024 times**.
 
 > **The Street Analogy:**
 > A normal C function call is walking from your living room to your kitchen (~1 second).
-> A Linux **system call** is crossing an international border checkpoint: wait in line, hand over your passport (**save registers**), swap into a government-issued car (**KPTI page-table switch**), get patted down for contraband (**Spectre/MDS mitigations**), pick up one paperclip, and cross back through customs on the way home.
+> A Linux **system call** is crossing an international border checkpoint: stand in line, surrender your passport (**save registers**), swap into a government-issue sedan (**KPTI page-table switch**), get patted down for speculative contraband (**Spectre/MDS mitigations**), pick up one paperclip, and clear customs all over again on the way home.
 >
-> Doing that 1,000,000 times to carry one paperclip per trip is how you burn an entire CPU core doing nothing.
+> Doing that 1,000,000 times to smuggle one paperclip per trip is how you turn a 4 GHz core into a very loud paperweight.
 
 ---
 
 ## 8.1 Ring 3 → Ring 0: The Real Cost of `syscall`
 
-x86-64 CPUs enforce hardware privilege rings: your C program runs in unprivileged **Ring 3** (User Space), while the Linux kernel runs in privileged **Ring 0** (Kernel Space). Whenever your code needs I/O, sockets, or memory mappings, `glibc` loads the syscall number into `rax` and executes the `syscall` instruction.
+x86-64 CPUs enforce hardware privilege rings because the kernel rightfully trusts your C code about as far as it can throw it: your program lives in unprivileged **Ring 3** (User Space), while Linux runs in privileged **Ring 0** (Kernel Space). Whenever you want I/O, sockets, or memory mappings, `glibc` stuffs the syscall number into `rax` and fires the `syscall` instruction.
 
-Before 2018, a minimal `syscall`/`sysret` round-trip cost ~50–80 ns. After **Meltdown** and **Spectre**, Linux added **KPTI (Kernel Page Table Isolation)**—forcing a `CR3` page-table switch on *every* kernel entry and exit—plus branch-prediction barriers (`IBRS`/`retpoline`) and CPU buffer clears (`verw`). Today, even a do-nothing syscall costs **~150–400+ ns**, plus **indirect cache pollution** as kernel code evicts your hot L1i/L1d cache lines.
+Before 2018, a minimal `syscall`/`sysret` round-trip cost a quaint ~50–80 ns. Then **Meltdown** and **Spectre** walked into the room and flipped the table. Linux responded with **KPTI (Kernel Page Table Isolation)**—forcing a `CR3` page-table switch on *every* kernel entry and exit—plus branch-prediction barriers (`IBRS`/`retpoline`) and CPU buffer clears (`verw`). Today, even a do-nothing syscall bills you **~150–400+ ns** up front, plus **indirect cache pollution** as kernel code casually bulldozes your hot L1i/L1d cache lines.
 
 <div class="diagram-card">
   <img src="assets/ch08-syscall-border.svg" alt="Ring 3 to Ring 0 syscall border crossing showing KPTI CR3 switch and Spectre mitigations">
-  <div class="diagram-caption">Every syscall crosses a hardware security checkpoint. Even with PCID hardware support, KPTI + Spectre mitigations make syscalls 100×–200× slower than a C function call.</div>
+  <div class="diagram-caption">Every syscall is a full hardware pat-down. Even with PCID hardware support, KPTI + Spectre mitigations make a syscall 100×–200× slower than a plain C function call.</div>
 </div>
 
 ---
 
 ## 8.2 The vDSO Shortcut: Cheating the Border Wall
 
-Some "syscalls" are called millions of times per second—especially `clock_gettime()` for timestamps, latency histograms, and timeouts. Paying 300 ns just to read the clock would ruin high-frequency telemetry.
+Some "syscalls" get hammered millions of times a second—especially `clock_gettime()` for timestamps, latency histograms, and timeouts. Paying a 300 ns border toll just to ask the kernel what time it is would bankrupt high-frequency telemetry.
 
-Linux solves this with the **vDSO (Virtual Dynamic Shared Object)**: the kernel maps a tiny read-only shared library (`linux-vdso.so.1`) and a read-only data page (`[vvar]`) directly into every process's Ring 3 address space. When you call `clock_gettime(CLOCK_MONOTONIC, &ts)`, `glibc` jumps into the vDSO, reads the hardware `RDTSC` counter, applies the kernel's calibration math via a lock-free seqcount loop, and returns in **~15–25 ns**—without ever entering Ring 0!
+So Linux cheats via the **vDSO (Virtual Dynamic Shared Object)**: the kernel maps a tiny read-only shared library (`linux-vdso.so.1`) and a read-only data page (`[vvar]`) straight into every process's Ring 3 address space. Call `clock_gettime(CLOCK_MONOTONIC, &ts)`, and `glibc` jumps into the vDSO, reads the hardware `RDTSC` counter, applies the kernel's calibration math in a lock-free seqcount loop, and returns in **~15–25 ns**—never once setting foot in Ring 0.
 
 <div class="diagram-card">
   <img src="assets/ch08-vdso-shortcut.svg" alt="Comparison of slow kernel syscall vs 15-25 ns user-space vDSO clock_gettime">
-  <div class="diagram-caption">vDSO turns clock_gettime(), gettimeofday(), and getcpu() into pure Ring 3 reads (~15–25 ns)—as long as your kernel clocksource is "tsc" and not "hpet"!</div>
+  <div class="diagram-caption">vDSO turns clock_gettime(), gettimeofday(), and getcpu() into pure Ring 3 reads (~15–25 ns)—provided your kernel clocksource is "tsc" and didn't silently downgrade to "hpet"!</div>
 </div>
 
 ---
 
 ## 8.3 Hardware Interrupts (Top-Half) vs. SoftIRQs (Bottom-Half)
 
-Syscalls are *synchronous*—you asked to enter the kernel. **Hardware interrupts (IRQs)** are *asynchronous*—a network card, NVMe drive, or timer yanks your CPU core off your C code without asking permission.
+Syscalls are *synchronous*—at least you volunteered for the border crossing. **Hardware interrupts (IRQs)** are *asynchronous*—a network card, NVMe drive, or timer kicks down your door and yanks the CPU core out from under your C code without asking permission.
 
-To avoid blocking other hardware devices while running the giant TCP/IP stack, Linux splits interrupt handling in two:
-1. **Top-Half (HardIRQ):** Runs immediately with local interrupts disabled. Does the bare minimum—acknowledges the NIC, disables further NIC interrupts (NAPI), and raises `NET_RX_SOFTIRQ`.
-2. **Bottom-Half (SoftIRQ):** Runs with hardware IRQs re-enabled, either right as the HardIRQ finishes or deferred to a per-core `ksoftirqd/N` kernel thread under heavy load.
+To avoid blocking every other hardware device while slogging through the massive TCP/IP stack, Linux splits interrupt handling in two:
+1. **Top-Half (HardIRQ):** Runs immediately with local interrupts disabled. Does the bare minimum—acknowledges the NIC, mutes further NIC interrupts (NAPI), and raises `NET_RX_SOFTIRQ`.
+2. **Bottom-Half (SoftIRQ):** Runs with hardware IRQs re-enabled, either right as the HardIRQ finishes or punted to a per-core `ksoftirqd/N` kernel thread when traffic gets ugly.
 
 <div class="diagram-card">
   <img src="assets/ch08-irq-softirq.svg" alt="Top-half HardIRQ and bottom-half SoftIRQ timeline hijacking an application core">
-  <div class="diagram-caption">If a NIC interrupt lands on your application's core, HardIRQ + NET_RX_SOFTIRQ can silently steal 10–500+ µs right in the middle of your hot loop.</div>
+  <div class="diagram-caption">Let a NIC interrupt land on your application's core and HardIRQ + NET_RX_SOFTIRQ will happily mug your hot loop for 10–500+ µs—no locks, no logs, just mystery tail latency.</div>
 </div>
 
 ---
@@ -92,14 +95,14 @@ void log_fixed(int fd, const struct Record *recs, size_t n) {
 ```
 
 > **Verify with `strace` & `perf`:**
-> `strace -c ./app` shows total syscall count and time spent in `write`.
-> `perf stat -e syscalls:sys_enter_write,cycles,instructions ./app` shows `sys_enter_write` drop from **100,000** down to **98** while total wall-clock time plunges by **10×–50×**!
+> `strace -c ./app` hands you the exact syscall receipt and time burned in `write`.
+> `perf stat -e syscalls:sys_enter_write,cycles,instructions ./app` watches `sys_enter_write` nose-dive from **100,000** down to **98** while wall-clock time plunges by **10×–50×**!
 
 ---
 
 ## Chapter 8 Pocket Summary
 
-* **Every `syscall` pays a border-crossing tax (~150–400+ ns)** for KPTI `CR3` swaps, Spectre mitigations, and L1/BTB cache pollution.
-* **Use vDSO** (`clock_gettime(CLOCK_MONOTONIC)`) for ~15–25 ns Ring 3 timestamps—and verify `current_clocksource` is `tsc`.
-* **Batch I/O relentlessly** (user-space buffers, `writev`, `sendmmsg`/`recvmmsg`, `io_uring`) so syscalls never sit inside tight inner loops.
-* **Watch `/proc/interrupts` and `/proc/softirqs`**—unpinned HardIRQs and SoftIRQs will silently hijack your hottest CPU cores.
+* **Every `syscall` collects a border tax (~150–400+ ns)** for KPTI `CR3` swaps, Spectre mitigations, and L1/BTB cache eviction.
+* **Lean on vDSO** (`clock_gettime(CLOCK_MONOTONIC)`) for ~15–25 ns Ring 3 timestamps—and verify `current_clocksource` is `tsc`, not some antique fallback.
+* **Batch I/O like your bonus depends on it** (user-space buffers, `writev`, `sendmmsg`/`recvmmsg`, `io_uring`) so syscalls never live inside tight inner loops.
+* **Audit `/proc/interrupts` and `/proc/softirqs`**—unpinned HardIRQs and SoftIRQs will quietly hijack your hottest CPU cores right when the market moves.

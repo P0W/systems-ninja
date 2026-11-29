@@ -1,8 +1,11 @@
 # Chapter 11 — Passing Notes Between Processes
 
+> *"I just wanted to log 'Shutting down cleanly!' from my `SIGTERM` handler. Anyway, I've been waiting on my own `malloc` lock since Friday."*  
+> — **A Frozen Production Process, Still Holding Its Own Key**
+
 ## The 3 AM Crime Scene
 
-A low-latency market-data service dies on a Friday night—frozen solid, 0% CPU, zero error logs. You attach `gdb` to the hung PID and print the backtrace:
+A low-latency market-data service turns into a lawn ornament on Friday night—frozen solid, 0% CPU, zero error logs. You attach `gdb` to the comatose PID and pull this masterpiece of a backtrace:
 
 ```text
 #0  futex_wait_queue () at kernel/futex.c
@@ -12,61 +15,61 @@ A low-latency market-data service dies on a Friday night—frozen solid, 0% CPU,
 #4  _int_malloc () from libc.so.6 <-- The thread ALREADY held malloc's arena lock!
 ```
 
-The developer put a harmless-looking `printf("Shutting down...\n")` inside a `SIGTERM` handler. `printf` called `malloc`, `SIGTERM` had interrupted the thread *mid-`malloc`*, and the thread tried to acquire a non-reentrant mutex **it already owned**. Instant self-deadlock.
+Someone put an adorable, "totally harmless" `printf("Shutting down...\n")` inside a `SIGTERM` handler. `printf` called `malloc`, `SIGTERM` happened to interrupt the thread *mid-`malloc`*, and the thread bravely stood in line waiting for a non-reentrant mutex **it was already holding**. A flawless, single-threaded self-deadlock—zero coworkers required.
 
-Meanwhile, in the same service, two processes on the same box were talking over `127.0.0.1` TCP—burning **20 microseconds** per message through the full TCP/IP stack just to whisper to their next-door neighbor.
+Meanwhile, inside the very same service, two processes sitting on the *exact same machine* were chatting over `127.0.0.1` TCP—torching **20 microseconds** per message through the entire TCP/IP stack just to whisper to the desk next door.
 
 > **The Street Analogy:**
-> * **Signals** are someone tapping you on the shoulder while you're mid-sentence holding the only bathroom key. Don't try to walk into the bathroom again—just jot down a 1-bit sticky note (`volatile sig_atomic_t`) and finish what you were doing!
-> * **Pipes** are a one-way pneumatic tube between desks.
-> * **Unix Domain Sockets (`AF_UNIX`)** are a two-way intercom that can even teleport house keys (file descriptors via `SCM_RIGHTS`).
-> * **Shared Memory (`shm_open` + `mmap`)** is a giant whiteboard both desks can read and write at RAM speed—zero postal clerks, zero kernel copies, and 100% your fault if you overwrite each other's handwriting.
+> * **Signals** are someone tapping your shoulder mid-sentence while you're clutching the only bathroom key. Do *not* try to unlock the bathroom door again—scribble a 1-bit sticky note (`volatile sig_atomic_t`) and get back to what you were doing before you lock yourself in the hallway forever.
+> * **Pipes** are a one-way pneumatic tube between desks: dead simple, strictly one direction.
+> * **Unix Domain Sockets (`AF_UNIX`)** are a two-way intercom that can even teleport house keys (open file descriptors via `SCM_RIGHTS`).
+> * **Shared Memory (`shm_open` + `mmap`)** is a giant whiteboard both desks read and write at RAM speed—zero postal clerks, zero kernel copies, and 100% your funeral when you smear each other's handwriting without proper memory ordering.
 
 ---
 
 ## 11.1 `futex`: The Fast Path That Keeps Mutexes Sane
 
-Why doesn't every `pthread_mutex_lock()` crawl into the Linux kernel? Because Linux locks are built on **`futex`** (*Fast Userspace Mutex*).
+Ever wonder why every `pthread_mutex_lock()` doesn't pay a 1,000-cycle round-trip into the Linux kernel? Because Linux mutexes sit on **`futex`** (*Fast Userspace Mutex*).
 
-A futex is just an aligned 32-bit integer in shared or process memory. When nobody else holds the lock, `pthread_mutex_lock()` runs a single user-space atomic **CAS** (`0 → 1`)—**~10–20 ns, zero syscalls**. Only when the CAS *fails* (actual contention) does the thread mark the word as contended (`2`) and invoke `syscall(SYS_futex, &word, FUTEX_WAIT, 2, ...)` so the kernel can park it at 0% CPU until the owner calls `FUTEX_WAKE`.
+A futex is just an aligned 32-bit integer living in shared or process memory. When nobody else wants the lock, `pthread_mutex_lock()` executes a single user-space atomic **CAS** (`0 → 1`)—**~10–20 ns, zero syscalls, kernel never even hears about it**. Only when the CAS *loses* (real contention) does the thread stamp the word as contended (`2`) and call `syscall(SYS_futex, &word, FUTEX_WAIT, 2, ...)` so the kernel can park it at 0% CPU until the owner rings the bell with `FUTEX_WAKE`.
 
 <div class="diagram-card">
   <img src="assets/ch11-futex-fast-slow.svg" alt="Linux futex uncontended user-space fast path versus contended kernel sleep path">
-  <div class="diagram-caption">Uncontended locks never touch ring 0. Contended locks re-verify the futex word inside the kernel to prevent lost wakeups.</div>
+  <div class="diagram-caption">Uncontended locks never bother ring 0. Contended locks re-verify the futex word inside the kernel so you don't sleep forever on a lost wakeup.</div>
 </div>
 
 ---
 
 ## 11.2 Pipes, `AF_UNIX`, and `shm_open`: Picking Your IPC Weapon
 
-Every local IPC mechanism trades **convenience and kernel mediation** against **copy count and latency**:
+Every local IPC mechanism forces the same ugly trade: **convenience and kernel babysitting** versus **copy count and latency**:
 
 * **Pipes (`pipe()` / FIFOs):** Unidirectional kernel ring buffer (default 64 KB). Two copies (`user → kernel → user`) and two syscalls (`write`/`read`). Great for streaming byte pipelines; atomic for writes `<= PIPE_BUF` (4096 bytes on Linux).
-* **Unix Domain Sockets (`AF_UNIX`):** Full-duplex, supports message boundaries (`SOCK_DGRAM` / `SOCK_SEQPACKET`), integrates cleanly with `epoll`, and can pass open file descriptors between processes (`SCM_RIGHTS`). ~2–5 µs round-trip.
-* **POSIX Shared Memory (`shm_open` + `ftruncate` + `mmap`):** Maps the *same physical RAM pages* into both processes' page tables. Zero copies, zero syscalls on the hot path—just raw cache-coherence traffic (~50–150 ns cross-core).
+* **Unix Domain Sockets (`AF_UNIX`):** Full-duplex, preserves message boundaries (`SOCK_DGRAM` / `SOCK_SEQPACKET`), plays nicely with `epoll`, and can smuggle open file descriptors across processes (`SCM_RIGHTS`). ~2–5 µs round-trip.
+* **POSIX Shared Memory (`shm_open` + `ftruncate` + `mmap`):** Maps the *exact same physical RAM pages* into both processes' page tables. Zero copies, zero syscalls on the hot path—just raw cache-coherence traffic (~50–150 ns cross-core).
 
 <div class="diagram-card">
   <img src="assets/ch11-ipc-latency-ladder.svg" alt="IPC latency and copy-tax comparison across shared memory, pipes, Unix sockets, and TCP loopback">
-  <div class="diagram-caption">TCP loopback runs your local bytes through checksums, routing, and TCP state machines for no reason. Use AF_UNIX for local RPCs and shm_open + mmap for ultra-low-latency feeds.</div>
+  <div class="diagram-caption">TCP loopback drags local bytes through checksums, routing tables, and TCP state machines like mailing a letter to your own kitchen. Use AF_UNIX for local RPCs and shm_open + mmap for hot feeds.</div>
 </div>
 
 ---
 
 ## 11.3 Async-Signal-Safety & The Lock-Free SPSC Ring Buffer
 
-POSIX signals interrupt your thread *between any two machine instructions*. Inside a signal handler, you may **only** call **async-signal-safe** functions (listed in `man 7 signal-safety`—things like `write()`, `_exit()`, `sem_post()`, and writing to `volatile sig_atomic_t`). Calling `printf()`, `malloc()`, `free()`, or `pthread_mutex_lock()` inside a handler is a ticking deadlock bomb.
+POSIX signals don't wait for a polite pause—they ambush your thread *between any two machine instructions*. Inside a signal handler, you are legally allowed to call **only** **async-signal-safe** functions (listed in `man 7 signal-safety`—minimalists like `write()`, `_exit()`, `sem_post()`, and assigning to `volatile sig_atomic_t`). Dropping `printf()`, `malloc()`, `free()`, or `pthread_mutex_lock()` inside a handler is just scheduling a future postmortem.
 
-> **Modern Linux cheat code:** Prefer `signalfd()` (or a dedicated thread running `sigwait()`) so signals become ordinary readable events in your `epoll` loop—zero asynchronous interruption!
+> **Modern Linux cheat code:** Use `signalfd()` (or a dedicated thread blocked in `sigwait()`) so signals show up as boring, synchronous file-descriptor events in your `epoll` loop—zero asynchronous ambushes!
 
-When you *do* graduate to `shm_open` + `mmap` for inter-process messaging, the cleanest lock-free primitive in all of systems programming is the **Single-Producer, Single-Consumer (SPSC) Ring Buffer**:
+When you *do* graduate to `shm_open` + `mmap` for inter-process messaging, the cleanest lock-free primitive in all of systems engineering is the **Single-Producer, Single-Consumer (SPSC) Ring Buffer**:
 
-1. Power-of-2 capacity (`CAP = 1024`, `MASK = CAP - 1`) replaces slow `%` division with a 1-cycle `& MASK`.
-2. Monotonic `uint64_t` `head` and `tail` counters live on **separate 64-byte cache lines** (`_Alignas(64)`) to eliminate false sharing.
-3. Producer publishes data with `memory_order_release`; consumer observes it with `memory_order_acquire`. Zero locks, zero CAS loops, zero syscalls.
+1. Power-of-2 capacity (`CAP = 1024`, `MASK = CAP - 1`) replaces sluggish `%` division with a 1-cycle `& MASK`.
+2. Monotonic `uint64_t` `head` and `tail` counters sit on **separate 64-byte cache lines** (`_Alignas(64)`) so your producer and consumer cores don't turn MESI cache coherence into a ping-pong tournament (false sharing).
+3. Producer publishes data with `memory_order_release`; consumer observes it with `memory_order_acquire`. Zero locks, zero CAS retry loops, zero syscalls.
 
 <div class="diagram-card">
   <img src="assets/ch11-spsc-ring-buffer.svg" alt="Cache-line padded lock-free SPSC shared-memory ring buffer with acquire-release semantics">
-  <div class="diagram-caption">Producer owns tail (Cache Line 0); consumer owns head (Cache Line 1). Release/acquire pairs guarantee the payload bytes are visible before the updated index.</div>
+  <div class="diagram-caption">Producer owns tail (Cache Line 0); consumer owns head (Cache Line 1). Release/acquire pairs guarantee the payload lands before the updated index ever becomes visible.</div>
 </div>
 
 ### The Proof: Minimal Lock-Free SPSC Ring Buffer (C11)
@@ -132,7 +135,7 @@ void good_handler(int sig) {
 
 ## Chapter 11 Pocket Summary
 
-* **`futex` = user-space atomic fast path + kernel sleep slow path.** Never write a naive user-space spinlock; preempted holders turn spinners into space heaters.
-* **IPC ladder:** `shm_open` + `mmap` (~100 ns, 0 copies) < `pipe` (~2 µs) < `AF_UNIX` (~3 µs, full-duplex + FD passing) < `127.0.0.1` TCP (~15 µs).
-* **Signal handlers are minefields:** only call async-signal-safe functions (`man 7 signal-safety`), flip `volatile sig_atomic_t`, or route signals into `signalfd()`.
-* **SPSC ring buffers** need only power-of-2 masking, `alignas(64)` padding on `head`/`tail`, and `acquire`/`release` atomics—no locks required.
+* **`futex` = user-space atomic fast path + kernel sleep slow path.** Never roll a naive user-space spinlock; the second the OS preempts the holder, every spinner turns into an expensive space heater.
+* **IPC latency ladder:** `shm_open` + `mmap` (~100 ns, 0 copies) < `pipe` (~2 µs) < `AF_UNIX` (~3 µs, full-duplex + FD passing) < `127.0.0.1` TCP (~15 µs of pointless networking cosplay).
+* **Signal handlers are live minefields:** stick strictly to async-signal-safe calls (`man 7 signal-safety`), flip `volatile sig_atomic_t`, or funnel signals into `signalfd()`.
+* **SPSC ring buffers** need only power-of-2 masking, `alignas(64)` cache-line isolation on `head`/`tail`, and `acquire`/`release` atomics—no locks, no CAS loops, no drama.

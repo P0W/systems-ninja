@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" width="920" height="460">
+  <defs>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.6"/>
+    </pattern>
+    <filter id="sketch" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L10,5 L0,9 z" fill="#1e293b"/>
+    </marker>
+    <style>
+      .hand { font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive; }
+      .mono { font-family: 'Consolas', 'Cascadia Mono', monospace; }
+      .sans { font-family: 'Segoe UI', system-ui, sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Warm paper background + dot grid -->
+  <rect width="920" height="460" rx="12" fill="#fffdf7"/>
+  <rect width="920" height="460" rx="12" fill="url(#dots)"/>
+  <rect x="8" y="8" width="904" height="444" rx="10" fill="none" stroke="#1e293b" stroke-width="2" filter="url(#sketch)"/>
+
+  <!-- Title -->
+  <text x="460" y="38" text-anchor="middle" class="hand" font-size="21" font-weight="bold" fill="#0f172a">Inside a Single 64-Bit x86-64 Page Table Entry (PTE)</text>
+  <text x="460" y="59" text-anchor="middle" class="sans" font-size="12.5" fill="#475569">Each page table = 4 KB array of 512 entries × 8 bytes (2⁹ = 512 → why every walk level eats 9 bits!)</text>
+
+  <!-- Bit scale header -->
+  <g class="mono" font-size="10.5" fill="#475569" font-weight="bold">
+    <text x="44" y="88" text-anchor="middle">63</text>
+    <text x="106" y="88" text-anchor="middle">62..52</text>
+    <text x="275" y="88" text-anchor="middle">51 .............. 12 (40 bits)</text>
+    <text x="432" y="88" text-anchor="middle">11..9</text>
+    <text x="480" y="88" text-anchor="middle">8</text>
+    <text x="526" y="88" text-anchor="middle">7</text>
+    <text x="572" y="88" text-anchor="middle">6</text>
+    <text x="618" y="88" text-anchor="middle">5</text>
+    <text x="664" y="88" text-anchor="middle">4</text>
+    <text x="710" y="88" text-anchor="middle">3</text>
+    <text x="756" y="88" text-anchor="middle">2</text>
+    <text x="802" y="88" text-anchor="middle">1</text>
+    <text x="854" y="88" text-anchor="middle">0</text>
+  </g>
+
+  <!-- 64-bit PTE register bar -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="2">
+    <!-- Bit 63: NX -->
+    <rect x="24" y="96" width="42" height="54" rx="4" fill="#fee2e2"/>
+    <!-- Bits 62..52: OS/Keys -->
+    <rect x="66" y="96" width="80" height="54" rx="2" fill="#f1f5f9"/>
+    <!-- Bits 51..12: Physical Frame Number (PFN) -->
+    <rect x="146" y="96" width="258" height="54" rx="2" fill="#dcfce7"/>
+    <!-- Bits 11..9: OS Avail -->
+    <rect x="404" y="96" width="54" height="54" rx="2" fill="#f1f5f9"/>
+    <!-- Bit 8: G -->
+    <rect x="458" y="96" width="46" height="54" rx="2" fill="#e0f2fe"/>
+    <!-- Bit 7: PS/PAT -->
+    <rect x="504" y="96" width="46" height="54" rx="2" fill="#ede9fe"/>
+    <!-- Bit 6: D -->
+    <rect x="550" y="96" width="46" height="54" rx="2" fill="#fef3c7"/>
+    <!-- Bit 5: A -->
+    <rect x="596" y="96" width="46" height="54" rx="2" fill="#fef3c7"/>
+    <!-- Bit 4: PCD -->
+    <rect x="642" y="96" width="46" height="54" rx="2" fill="#e0f2fe"/>
+    <!-- Bit 3: PWT -->
+    <rect x="688" y="96" width="46" height="54" rx="2" fill="#e0f2fe"/>
+    <!-- Bit 2: U/S -->
+    <rect x="734" y="96" width="46" height="54" rx="2" fill="#fee2e2"/>
+    <!-- Bit 1: R/W -->
+    <rect x="780" y="96" width="46" height="54" rx="2" fill="#fef9c3"/>
+    <!-- Bit 0: P -->
+    <rect x="826" y="96" width="58" height="54" rx="4" fill="#fee2e2"/>
+  </g>
+
+  <!-- Bit field labels (not filtered for crisp readability) -->
+  <g class="mono" font-size="12.5" font-weight="bold" fill="#0f172a" text-anchor="middle">
+    <text x="45" y="127">NX</text>
+    <text x="106" y="121" font-size="10.5" fill="#475569">OS /</text>
+    <text x="106" y="135" font-size="10.5" fill="#475569">PKU</text>
+    <text x="275" y="120" font-size="13.5">Physical Frame Number (PFN)</text>
+    <text x="275" y="137" font-size="10.5" fill="#166534">Real RAM addr &gt;&gt; 12 (4 KB aligned)</text>
+    <text x="431" y="127" font-size="10.5" fill="#475569">OS</text>
+    <text x="481" y="127">G</text>
+    <text x="527" y="122" font-size="11">PS/</text>
+    <text x="527" y="136" font-size="10">PAT</text>
+    <text x="573" y="127">D</text>
+    <text x="619" y="127">A</text>
+    <text x="665" y="127" font-size="11">PCD</text>
+    <text x="711" y="127" font-size="11">PWT</text>
+    <text x="757" y="127" font-size="11.5">U/S</text>
+    <text x="803" y="127" font-size="11.5">R/W</text>
+    <text x="855" y="127">P</text>
+  </g>
+
+  <!-- Connector arrows from bits to explanation cards -->
+  <g fill="none" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arr)" filter="url(#sketch)">
+    <!-- NX -->
+    <path d="M45,150 L45,195"/>
+    <!-- PFN -->
+    <path d="M275,150 L275,195"/>
+    <!-- PS/PAT -->
+    <path d="M527,150 L527,174 L485,174 L485,195"/>
+    <!-- D & A -->
+    <path d="M596,150 L596,174 L675,174 L675,195"/>
+    <!-- R/W & U/S -->
+    <path d="M780,150 L780,180 L760,180 L760,315"/>
+    <!-- P -->
+    <path d="M855,150 L855,315"/>
+  </g>
+
+  <!-- Row 1 Explanation Cards -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="1.8">
+    <!-- Card 1: NX -->
+    <rect x="24" y="198" width="160" height="96" rx="8" fill="#fee2e2"/>
+    <!-- Card 2: PFN -->
+    <rect x="198" y="198" width="218" height="96" rx="8" fill="#dcfce7"/>
+    <!-- Card 3: PS / G / PCD -->
+    <rect x="430" y="198" width="186" height="96" rx="8" fill="#ede9fe"/>
+    <!-- Card 4: D & A -->
+    <rect x="630" y="198" width="176" height="96" rx="8" fill="#fef3c7"/>
+  </g>
+
+  <!-- Card 1 text -->
+  <text x="36" y="218" class="hand" font-size="13" font-weight="bold" fill="#991b1b">NX (No-Execute)</text>
+  <text x="36" y="237" class="sans" font-size="11.5" fill="#1e293b">Hardware bouncer.</text>
+  <text x="36" y="253" class="sans" font-size="11.5" fill="#1e293b">Jump to stack/heap data</text>
+  <text x="36" y="269" class="sans" font-size="11.5" fill="#1e293b">with NX=1 → instant</text>
+  <text x="36" y="285" class="mono" font-size="11" font-weight="bold" fill="#991b1b">SIGSEGV (W^X defense)</text>
+
+  <!-- Card 2 text -->
+  <text x="210" y="218" class="hand" font-size="13" font-weight="bold" fill="#166534">PFN (Bits 51..12)</text>
+  <text x="210" y="237" class="sans" font-size="11.5" fill="#1e293b">The ACTUAL physical RAM frame!</text>
+  <text x="210" y="253" class="sans" font-size="11.5" fill="#1e293b">Low 12 bits are always 0 (4 KB</text>
+  <text x="210" y="269" class="sans" font-size="11.5" fill="#1e293b">aligned) — freeing bits 11..0 for</text>
+  <text x="210" y="285" class="sans" font-size="11.5" font-weight="bold" fill="#166534">hardware control flags.</text>
+
+  <!-- Card 3 text -->
+  <text x="442" y="218" class="hand" font-size="13" font-weight="bold" fill="#5b21b6">PS / G / PCD</text>
+  <text x="442" y="237" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">PS=1:</tspan> 2MB/1GB Huge Page!</text>
+  <text x="442" y="253" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">G=1:</tspan> Survive CR3 TLB flush</text>
+  <text x="442" y="269" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">PCD=1:</tspan> Uncached (used for</text>
+  <text x="442" y="285" class="sans" font-size="11.5" fill="#5b21b6">NIC MMIO registers!)</text>
+
+  <!-- Card 4 text -->
+  <text x="642" y="218" class="hand" font-size="13" font-weight="bold" fill="#92400e">D (Dirty) &amp; A (Accessed)</text>
+  <text x="642" y="237" class="sans" font-size="11.5" fill="#1e293b">Set by CPU hardware!</text>
+  <text x="642" y="253" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">A=1:</tspan> Page was touched (LRU)</text>
+  <text x="642" y="269" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">D=1:</tspan> Modified — OS must</text>
+  <text x="642" y="285" class="sans" font-size="11.5" fill="#92400e">flush to disk before evicting</text>
+
+  <!-- Row 2 Explanation Cards (The 3 Big OS Tricks) -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="1.8">
+    <!-- Left callout: How a full physical address is built -->
+    <rect x="24" y="318" width="424" height="118" rx="8" fill="#e0f2fe"/>
+    <!-- Middle: R/W & U/S -->
+    <rect x="466" y="318" width="218" height="118" rx="8" fill="#fef9c3"/>
+    <!-- Right: P (Present) -->
+    <rect x="698" y="318" width="198" height="118" rx="8" fill="#fee2e2"/>
+  </g>
+
+  <!-- Row 2 Left Text -->
+  <text x="40" y="340" class="hand" font-size="13.5" font-weight="bold" fill="#0369a1">How the MMU Builds Your Real RAM Address:</text>
+  <text x="40" y="363" class="mono" font-size="11.5" fill="#0f172a">Physical Addr = (PTE.PFN &lt;&lt; 12) | (VirtAddr &amp; 0xFFF)</text>
+  <text x="40" y="386" class="sans" font-size="11.5" fill="#1e293b">• On non-leaf tables (PDPT, PD; never PML4), PFN points to the</text>
+  <text x="48" y="402" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">next page table</tspan> — unless <tspan class="mono" font-weight="bold">PS=1</tspan> (Huge Page shortcut!).</text>
+  <text x="40" y="422" class="sans" font-size="11.5" fill="#0369a1" font-weight="bold">• On the leaf PT, PFN points straight to your 4 KB RAM frame.</text>
+
+  <!-- Row 2 Middle Text -->
+  <text x="478" y="340" class="hand" font-size="13" font-weight="bold" fill="#854d0e">R/W &amp; U/S (Permissions)</text>
+  <text x="478" y="361" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">U/S=0:</tspan> Kernel only. User</text>
+  <text x="478" y="377" class="sans" font-size="11.5" fill="#1e293b">touch → instant <tspan class="mono">SIGSEGV</tspan>.</text>
+  <text x="478" y="398" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">R/W=0:</tspan> Read-only! <tspan class="mono">fork()</tspan></text>
+  <text x="478" y="414" class="sans" font-size="11.5" fill="#854d0e" font-weight="bold">Copy-on-Write flips this bit!</text>
+
+  <!-- Row 2 Right Text -->
+  <text x="710" y="340" class="hand" font-size="13" font-weight="bold" fill="#991b1b">P = 0 (The Demand-Page Lie)</text>
+  <text x="710" y="361" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">P=1:</tspan> Frame is in RAM.</text>
+  <text x="710" y="381" class="sans" font-size="11.5" fill="#1e293b"><tspan font-weight="bold">P=0:</tspan> Not in RAM (lazy <tspan class="mono">mmap</tspan></text>
+  <text x="710" y="397" class="sans" font-size="11.5" fill="#1e293b">or swapped). CPU traps <tspan class="mono">#PF</tspan>;</text>
+  <text x="710" y="414" class="sans" font-size="11.5" fill="#991b1b" font-weight="bold">OS stores swap ID in bits 63..1!</text>
+</svg>

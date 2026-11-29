@@ -59,6 +59,51 @@ table {
   font-style: italic;
 }
 
+/* ---------- Web running chapter header & page number footer ------------ */
+.sn-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0 0 0.55rem 0;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--table-border-color);
+  font-size: 0.78rem;
+  opacity: 0.78;
+}
+
+.sn-page-header-book {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.sn-page-header-chapter {
+  font-style: italic;
+  text-align: right;
+}
+
+.sn-page-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin-top: 2.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--table-border-color);
+  font-size: 0.82rem;
+  opacity: 0.78;
+}
+
+.sn-page-footer-chapter {
+  font-style: italic;
+}
+
+.sn-page-footer-page {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* ---------- Book cover centering on web -------------------------------- */
 .book-cover,
 p:has(> img[alt="Systems Ninja cover"]) {
@@ -102,7 +147,7 @@ img[alt="Systems Ninja cover"] {
     }
     @bottom-left { content: ""; }
     @bottom-center {
-      content: "—  " counter(page) "  —";
+      content: "Page " counter(page) " of " counter(pages);
       font-family: Georgia, "Charter", "Cambria", "Times New Roman", serif;
       font-size: 8.5pt;
       color: #334155;
@@ -147,8 +192,11 @@ img[alt="Systems Ninja cover"] {
     background: #ffffff !important;
   }
 
-  #sidebar, #menu-bar, #menu-bar-hover-placeholder, #search-wrapper,
-  .nav-chapters, .mobile-nav-chapters {
+  #sidebar, #mdbook-sidebar, #menu-bar, #mdbook-menu-bar,
+  #menu-bar-hover-placeholder, #mdbook-menu-bar-hover-placeholder,
+  #search-wrapper, #mdbook-search-wrapper,
+  .nav-chapters, .mobile-nav-chapters,
+  .sn-page-header, .sn-page-footer {
     display: none !important;
   }
 
@@ -295,8 +343,6 @@ img[alt="Systems Ninja cover"] {
     text-align: center !important;
     margin: 0 auto !important;
     padding: 0 !important;
-    page-break-after: always !important;
-    break-after: page !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }

@@ -1,44 +1,47 @@
 # Appendix — The Laminated On-Call & Interview Cheat Sheet
 
-Print this. Laminate it. Tape it next to your monitor. When PagerDuty fires at 3 AM — or an interviewer asks *"how long does a cache miss take?"* — you should never have to guess.
+> *"Let's just eyeball the L3 miss latency in the design doc—how wrong could we be, a factor of ten?"*  
+> — **An Engineer About to Discover Why Light Moves at 200 km/ms**
+
+Print this. Laminate it. Tape it next to your monitor. When PagerDuty detonates at 3 AM — or an interviewer leans in and asks *"so how long does a cache miss actually take?"* — guessing is how people end up maintaining legacy billing scripts.
 
 ---
 
 ## A.1 Latency Numbers Every Systems Engineer Should Know (2026 Edition)
 
-Measured on modern x86-64 / ARM64 server silicon (~3.5–4.5 GHz, PCIe Gen4/5, Linux 6.x). Treat these as order-of-magnitude mental rulers, not immutable laws of physics.
+Measured on modern x86-64 / ARM64 server silicon (~3.5–4.5 GHz, PCIe Gen4/5, Linux 6.x). Treat these as order-of-magnitude mental rulers, not sacred stone tablets.
 
 | Operation | Typical Latency | Human-Scale Analogy (`1 ns = 1 sec`) |
 |---|---|---|
 | CPU Register / ALU op | **~0.25–0.3 ns** | Blink of an eye (0.3 sec) |
 | L1 Cache hit (32–48 KB/core) | **~1 ns** (4–5 cyc) | Reaching into your pocket (1 sec) |
-| Branch misprediction penalty | **~4–5 ns** (15–20 cyc) | Wrong turn at a hallway (5 sec) |
+| Branch misprediction penalty | **~4–5 ns** (15–20 cyc) | Confidently walking into the wrong conference room (5 sec) |
 | L2 Cache hit (512 KB–2 MB/core) | **~4 ns** (~14 cyc) | Opening your desk drawer (4 sec) |
 | Uncontended atomic / `lock xadd` | **~5–8 ns** | Clicking a pen (7 sec) |
-| L3 Cache hit (32–96 MB shared) | **~15–20 ns** (~50 cyc) | Walking to the fridge (18 sec) |
-| Cross-core cache line bounce (**HITM**) | **~40–70 ns** | Yelling across the office (1 min) |
+| L3 Cache hit (32–96 MB shared) | **~15–20 ns** (~50 cyc) | Walking to the office fridge (18 sec) |
+| Cross-core cache line bounce (**HITM**) | **~40–70 ns** | Yelling across an open-plan office (1 min) |
 | Local Main RAM (DDR5) | **~80–100 ns** | Walking down the block (1.5 min) |
-| Remote NUMA RAM (cross-socket) | **~140–220 ns** | Driving to the next neighborhood (3 min) |
+| Remote NUMA RAM (cross-socket) | **~140–220 ns** | Driving to the next neighborhood for salt (3 min) |
 | `vDSO` `clock_gettime()` (no syscall!) | **~15–25 ns** | Glancing at your wristwatch (20 sec) |
-| Linux syscall (`getpid` / empty, KPTI off/on) | **~150–400 ns** | Knocking on the boss's door (5 min) |
+| Linux syscall (`getpid` / empty, KPTI off/on) | **~150–400 ns** | Waiting outside the boss's door (5 min) |
 | Uncontended `pthread_mutex` (futex fast path) | **~15–25 ns** | Turning an unlocked doorknob (20 sec) |
-| Contended `futex` sleep + wake | **~2–10 µs** | Waiting in line at coffee shop (1–3 hrs) |
-| Thread context switch (direct + cache cold) | **~1.5–5 µs** | Switching desks & unpacking (1 hr) |
-| **Kernel-Bypass NIC RTT (DPDK / `ef_vi`)** | **~1–3 µs** | Sprint across the building (40 min) |
-| **Standard Linux Kernel TCP/UDP stack** | **~8–25 µs** | Commuting across town (4–7 hrs) |
-| NVMe Gen4/5 4 KB random read (`io_uring`) | **~15–60 µs** | Short domestic flight (12 hrs) |
-| CPU C6 deep-sleep wakeup | **~80–200 µs** | Waking up from a 3-hour nap (2 days) |
+| Contended `futex` sleep + wake | **~2–10 µs** | Standing in line at the airport coffee kiosk (1–3 hrs) |
+| Thread context switch (direct + cache cold) | **~1.5–5 µs** | Hot-desking and unpacking your backpack again (1 hr) |
+| **Kernel-Bypass NIC RTT (DPDK / `ef_vi`)** | **~1–3 µs** | Sprinting across the building (40 min) |
+| **Standard Linux Kernel TCP/UDP stack** | **~8–25 µs** | Commuting across town in rush hour (4–7 hrs) |
+| NVMe Gen4/5 4 KB random read (`io_uring`) | **~15–60 µs** | Short domestic flight with boarding delays (12 hrs) |
+| CPU C6 deep-sleep wakeup | **~80–200 µs** | Waking up from a 3-hour nap wondering what year it is (2 days) |
 | Same-rack 10/25/100 GbE switch hop | **~0.3–1 µs** | Crossing the hallway (~15 min) |
 | Same-city metro fiber RTT (20 km) | **~200 µs** | Weekend road trip (2.3 days) |
 | Cross-continent fiber RTT (NYC ↔ London) | **~68–75 ms** | **2.2 years** |
 
-> **Speed-of-Light Reality Check:** Light in optical fiber travels at **~200 km/ms** (~5 µs per km, round-trip ~10 µs per km). No amount of C11 wizardry can beat Einstein.
+> **Speed-of-Light Reality Check:** Light in optical fiber crawls at **~200 km/ms** (~5 µs per km, round-trip ~10 µs per km). No amount of C11 heroics, inline assembly, or executive urgency can out-negotiate Einstein.
 
 ---
 
 ## A.2 The One-Line `perf` & Linux Forensics Command Matrix
 
-Bookmark this table. Every row maps a production symptom straight to the single command that proves or disproves your hypothesis.
+Bookmark this table. Every row maps a 3 AM symptom straight to the single command that settles the argument in `#incidents` in under ten seconds.
 
 | Symptom / Question | Exact Linux / `perf` One-Liner | What to Look For |
 |---|---|---|
@@ -61,7 +64,7 @@ Bookmark this table. Every row maps a production symptom straight to the single 
 
 ## A.3 The 10 Classic `// broken` vs `// fixed` One-Liners (HFT Interview Rapid-Fire)
 
-Pure C11 / POSIX. Every single one of these has appeared in real low-latency interviews — and real postmortems.
+Pure C11 / POSIX. Every single one of these has starred in real low-latency interviews — and real postmortems written at 4 AM.
 
 ### 1. False Sharing Across Adjacent Counters
 ```c

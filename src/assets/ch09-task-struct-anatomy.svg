@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" width="920" height="460">
+  <defs>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.6"/>
+    </pattern>
+    <filter id="sketch" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="9" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.8" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L10,5 L0,9 z" fill="#1e293b"/>
+    </marker>
+    <style>
+      .hand { font-family: 'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive; }
+      .mono { font-family: 'Consolas', 'Cascadia Mono', monospace; }
+      .sans { font-family: 'Segoe UI', system-ui, sans-serif; }
+    </style>
+  </defs>
+
+  <!-- Warm paper background + dot grid -->
+  <rect width="920" height="460" rx="12" fill="#fffdf7"/>
+  <rect width="920" height="460" rx="12" fill="url(#dots)"/>
+  <rect x="8" y="8" width="904" height="444" rx="10" fill="none" stroke="#1e293b" stroke-width="2" filter="url(#sketch)"/>
+
+  <!-- Title -->
+  <text x="460" y="34" text-anchor="middle" class="hand" font-size="20" font-weight="bold" fill="#0f172a">Inside Linux's struct task_struct (~7–10 KB per Thread)</text>
+  <text x="460" y="54" text-anchor="middle" class="sans" font-size="12" fill="#475569">Linux has no separate "thread" struct — a thread is just a task_struct sharing mm &amp; files via clone()!</text>
+
+  <!-- Process A Outer Group Border -->
+  <rect x="18" y="66" width="590" height="304" rx="8" fill="none" stroke="#166534" stroke-width="1.6" stroke-dasharray="6,4" filter="url(#sketch)"/>
+
+  <!-- Process A: Thread 1 Column (x=24..214, w=190) -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="1.6">
+    <rect x="24" y="72" width="190" height="24" rx="5" fill="#dcfce7"/>
+    <rect x="24" y="100" width="190" height="34" rx="4" fill="#fef9c3"/>
+    <rect x="24" y="139" width="190" height="30" rx="4" fill="#e0f2fe"/>
+    <rect x="24" y="174" width="190" height="30" rx="4" fill="#ede9fe"/>
+    <rect x="24" y="209" width="190" height="38" rx="4" fill="#fef3c7"/>
+    <rect x="24" y="252" width="190" height="58" rx="4" fill="#fee2e2"/>
+    <rect x="24" y="315" width="190" height="48" rx="4" fill="#dcfce7"/>
+  </g>
+
+  <!-- Thread 1 Text -->
+  <text x="119" y="88" text-anchor="middle" class="hand" font-size="12" font-weight="bold" fill="#166534">Proc A · Thread 1</text>
+  <text x="32" y="114" class="mono" font-size="10.5" font-weight="bold" fill="#0f172a">pid=1001  tgid=1001</text>
+  <text x="32" y="128" class="sans" font-size="9.5" fill="#854d0e">TID=1001  getpid()=1001</text>
+
+  <text x="32" y="158" class="mono" font-size="10.5" font-weight="bold" fill="#0369a1">mm_struct *mm</text>
+  <text x="32" y="193" class="mono" font-size="10.5" font-weight="bold" fill="#5b21b6">files_struct *files</text>
+
+  <text x="32" y="224" class="mono" font-size="10" font-weight="bold" fill="#92400e">signal / *sighand</text>
+  <text x="32" y="239" class="sans" font-size="9.5" fill="#1e293b">pending/blocked: <tspan font-weight="bold" fill="#991b1b">PRIVATE</tspan></text>
+
+  <text x="32" y="267" class="mono" font-size="10" font-weight="bold" fill="#991b1b">thread (PRIVATE)</text>
+  <text x="32" y="282" class="sans" font-size="10" fill="#1e293b">RSP, callee regs, <tspan class="mono">FS_BASE</tspan></text>
+  <text x="32" y="297" class="sans" font-size="10" font-weight="bold" fill="#991b1b">FPU/AVX-512 XSAVE (~2.6 KB)</text>
+
+  <text x="32" y="330" class="mono" font-size="10" font-weight="bold" fill="#166534">se (sched_entity)</text>
+  <text x="32" y="344" class="sans" font-size="9.5" fill="#1e293b">EEVDF vruntime, deadline, nice</text>
+  <text x="32" y="357" class="mono" font-size="9.5" fill="#166534">cpus_mask affinity</text>
+
+  <!-- Center SHARED Column for Process A (x=234..394, w=160) -->
+  <text x="314" y="88" text-anchor="middle" class="hand" font-size="12" font-weight="bold" fill="#166534">SHARED (Proc A)</text>
+
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="1.8">
+    <!-- Shared mm_struct -->
+    <rect x="234" y="100" width="160" height="69" rx="6" fill="#e0f2fe"/>
+    <!-- Shared files_struct -->
+    <rect x="234" y="174" width="160" height="30" rx="6" fill="#ede9fe"/>
+    <!-- Shared sighand -->
+    <rect x="234" y="209" width="160" height="38" rx="6" fill="#fef3c7"/>
+    <!-- Thread Switch Callout -->
+    <rect x="234" y="252" width="160" height="111" rx="6" fill="#dcfce7"/>
+  </g>
+
+  <!-- Center Shared Text -->
+  <text x="314" y="116" text-anchor="middle" class="mono" font-size="10.5" font-weight="bold" fill="#0369a1">struct mm_struct</text>
+  <text x="314" y="131" text-anchor="middle" class="mono" font-size="10" fill="#0f172a">pgd → CR3 = 0x1A000</text>
+  <text x="314" y="145" text-anchor="middle" class="sans" font-size="9.5" fill="#475569">Shared VMAs + heap</text>
+  <text x="314" y="160" text-anchor="middle" class="sans" font-size="9.5" font-weight="bold" fill="#166534">SAME CR3 → NO TLB FLUSH!</text>
+
+  <text x="314" y="187" text-anchor="middle" class="mono" font-size="10" font-weight="bold" fill="#5b21b6">struct files_struct</text>
+  <text x="314" y="199" text-anchor="middle" class="sans" font-size="9" fill="#475569">Open FD table (CLONE_FILES)</text>
+
+  <text x="314" y="224" text-anchor="middle" class="mono" font-size="9.5" font-weight="bold" fill="#92400e">sighand_struct</text>
+  <text x="314" y="239" text-anchor="middle" class="sans" font-size="9" fill="#475569">Handlers shared; masks per-T</text>
+
+  <text x="314" y="270" text-anchor="middle" class="hand" font-size="12" font-weight="bold" fill="#166534">T1 ⇄ T2 Switch</text>
+  <text x="242" y="288" class="sans" font-size="10" fill="#1e293b">• <tspan font-weight="bold" fill="#166534">Same mm</tspan> → skip CR3</text>
+  <text x="242" y="303" class="sans" font-size="10" fill="#1e293b">• TLB entries stay hot</text>
+  <text x="242" y="318" class="sans" font-size="10" fill="#1e293b">• Swap RSP, regs, TLS</text>
+  <text x="242" y="333" class="sans" font-size="10" fill="#1e293b">• Save/load <tspan class="mono">XSAVE</tspan></text>
+  <text x="242" y="352" class="sans" font-size="9.5" font-weight="bold" fill="#854d0e">Still thrashes L1/L2!</text>
+
+  <!-- Process A: Thread 2 Column (x=414..604, w=190) -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="1.6">
+    <rect x="414" y="72" width="190" height="24" rx="5" fill="#dcfce7"/>
+    <rect x="414" y="100" width="190" height="34" rx="4" fill="#fef9c3"/>
+    <rect x="414" y="139" width="190" height="30" rx="4" fill="#e0f2fe"/>
+    <rect x="414" y="174" width="190" height="30" rx="4" fill="#ede9fe"/>
+    <rect x="414" y="209" width="190" height="38" rx="4" fill="#fef3c7"/>
+    <rect x="414" y="252" width="190" height="58" rx="4" fill="#fee2e2"/>
+    <rect x="414" y="315" width="190" height="48" rx="4" fill="#dcfce7"/>
+  </g>
+
+  <!-- Thread 2 Text -->
+  <text x="509" y="88" text-anchor="middle" class="hand" font-size="12" font-weight="bold" fill="#166534">Proc A · Thread 2</text>
+  <text x="422" y="114" class="mono" font-size="10.5" font-weight="bold" fill="#0f172a">pid=1002  tgid=1001</text>
+  <text x="422" y="128" class="sans" font-size="9.5" fill="#854d0e">TID=1002  getpid()=1001</text>
+
+  <text x="422" y="158" class="mono" font-size="10.5" font-weight="bold" fill="#0369a1">mm_struct *mm</text>
+  <text x="422" y="193" class="mono" font-size="10.5" font-weight="bold" fill="#5b21b6">files_struct *files</text>
+
+  <text x="422" y="224" class="mono" font-size="10" font-weight="bold" fill="#92400e">signal / *sighand</text>
+  <text x="422" y="239" class="sans" font-size="9.5" fill="#1e293b">pending/blocked: <tspan font-weight="bold" fill="#991b1b">PRIVATE</tspan></text>
+
+  <text x="422" y="267" class="mono" font-size="10" font-weight="bold" fill="#991b1b">thread (PRIVATE)</text>
+  <text x="422" y="282" class="sans" font-size="10" fill="#1e293b">RSP, callee regs, <tspan class="mono">FS_BASE</tspan></text>
+  <text x="422" y="297" class="sans" font-size="10" font-weight="bold" fill="#991b1b">FPU/AVX-512 XSAVE (~2.6 KB)</text>
+
+  <text x="422" y="330" class="mono" font-size="10" font-weight="bold" fill="#166534">se (sched_entity)</text>
+  <text x="422" y="344" class="sans" font-size="9.5" fill="#1e293b">EEVDF vruntime, deadline, nice</text>
+  <text x="422" y="357" class="mono" font-size="9.5" fill="#166534">cpus_mask affinity</text>
+
+  <!-- Pointer Arrows from T1 and T2 into Shared Center -->
+  <g fill="none" stroke="#1e293b" stroke-width="1.6" marker-end="url(#arr)" filter="url(#sketch)">
+    <!-- T1 -> Shared -->
+    <path d="M214,154 L232,154"/>
+    <path d="M214,189 L232,189"/>
+    <path d="M214,224 L232,224"/>
+    <!-- T2 -> Shared -->
+    <path d="M414,154 L396,154"/>
+    <path d="M414,189 L396,189"/>
+    <path d="M414,224 L396,224"/>
+  </g>
+
+  <!-- Process Boundary Divider -->
+  <line x1="620" y1="68" x2="620" y2="368" stroke="#991b1b" stroke-width="2" stroke-dasharray="5,4" filter="url(#sketch)"/>
+
+  <!-- Process B Column (x=632..898, w=266) -->
+  <rect x="630" y="66" width="272" height="304" rx="8" fill="none" stroke="#991b1b" stroke-width="1.6" stroke-dasharray="6,4" filter="url(#sketch)"/>
+
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="1.6">
+    <rect x="636" y="72" width="260" height="24" rx="5" fill="#fee2e2"/>
+    <rect x="636" y="100" width="260" height="34" rx="4" fill="#fef9c3"/>
+    <rect x="636" y="139" width="260" height="30" rx="4" fill="#fee2e2"/>
+    <rect x="636" y="174" width="260" height="30" rx="4" fill="#ede9fe"/>
+    <rect x="636" y="209" width="260" height="38" rx="4" fill="#fef3c7"/>
+    <rect x="636" y="252" width="260" height="58" rx="4" fill="#fee2e2"/>
+    <rect x="636" y="315" width="260" height="48" rx="4" fill="#dcfce7"/>
+  </g>
+
+  <!-- Process B Text -->
+  <text x="766" y="88" text-anchor="middle" class="hand" font-size="12" font-weight="bold" fill="#991b1b">Process B · task_struct (Isolated)</text>
+
+  <text x="646" y="114" class="mono" font-size="10.5" font-weight="bold" fill="#0f172a">pid=2040   tgid=2040</text>
+  <text x="646" y="128" class="sans" font-size="9.5" fill="#854d0e">Own thread group (getpid()=2040)</text>
+
+  <text x="646" y="152" class="mono" font-size="10" font-weight="bold" fill="#991b1b">*mm → OWN pgd (CR3=0x9F000!)</text>
+  <text x="646" y="164" class="sans" font-size="9" font-weight="bold" fill="#991b1b">PRIVATE VMAs → CR3 SWAP + TLB/PCID PAIN!</text>
+
+  <text x="646" y="187" class="mono" font-size="10" font-weight="bold" fill="#5b21b6">*files → OWN files_struct</text>
+  <text x="646" y="199" class="sans" font-size="9" fill="#475569">Independent open FD table (0, 1, 2, ...)</text>
+
+  <text x="646" y="224" class="mono" font-size="10" font-weight="bold" fill="#92400e">signal / *sighand (OWN)</text>
+  <text x="646" y="239" class="sans" font-size="9.5" fill="#1e293b">Own handlers + own pending/blocked masks</text>
+
+  <text x="646" y="267" class="mono" font-size="10" font-weight="bold" fill="#991b1b">thread (struct thread_struct)</text>
+  <text x="646" y="282" class="sans" font-size="10" fill="#1e293b">Own RSP, callee-saved regs, <tspan class="mono">FS_BASE</tspan> (TLS)</text>
+  <text x="646" y="297" class="sans" font-size="10" font-weight="bold" fill="#991b1b">Own FPU / AVX-512 XSAVE (~2.6 KB)</text>
+
+  <text x="646" y="330" class="mono" font-size="10" font-weight="bold" fill="#166534">se (struct sched_entity)</text>
+  <text x="646" y="344" class="sans" font-size="9.5" fill="#1e293b">Own EEVDF vruntime, deadline, nice weight</text>
+  <text x="646" y="357" class="mono" font-size="9.5" fill="#166534">Own cpus_mask affinity</text>
+
+  <!-- Bottom Comparison Strip: Thread Switch vs Process Switch -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="1.8">
+    <rect x="20" y="378" width="432" height="64" rx="8" fill="#dcfce7"/>
+    <rect x="468" y="378" width="432" height="64" rx="8" fill="#fee2e2"/>
+  </g>
+
+  <!-- Left Banner: Thread Switch -->
+  <text x="34" y="397" class="hand" font-size="13" font-weight="bold" fill="#166534">Thread Switch (Proc A: T1 → T2) — Cheaper, Not Free</text>
+  <text x="34" y="415" class="sans" font-size="11" fill="#1e293b"><tspan font-weight="bold">Same mm_struct</tspan> → <tspan class="mono" font-weight="bold">CR3</tspan> untouched! Only swaps <tspan class="mono">RSP</tspan>, regs, <tspan class="mono">FS_BASE</tspan>, <tspan class="mono">XSAVE</tspan>.</text>
+  <text x="34" y="432" class="sans" font-size="11" fill="#166534" font-weight="bold">TLB stays warm (~1–2 µs direct), but L1/L2 cache &amp; BTB still get evicted!</text>
+
+  <!-- Right Banner: Process Switch -->
+  <text x="482" y="397" class="hand" font-size="13" font-weight="bold" fill="#991b1b">Process Switch (Proc A → Proc B) — Full Hardware Tax</text>
+  <text x="482" y="415" class="sans" font-size="11" fill="#1e293b"><tspan font-weight="bold">Different mm_struct</tspan> → <tspan class="mono" font-weight="bold">CR3</tspan> reload + TLB/PCID misses + Spectre IBPB.</text>
+  <text x="482" y="432" class="sans" font-size="11" fill="#991b1b" font-weight="bold">All thread-switch costs + cold address-space refill (10–200+ µs pain!).</text>
+</svg>
