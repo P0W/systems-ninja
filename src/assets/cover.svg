@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1120" width="800" height="1120">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#f472b6"/>
+    </linearGradient>
+    <linearGradient id="chipGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.08"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="800" height="1120" fill="url(#bg)"/>
+
+  <!-- Subtle circuit grid -->
+  <g stroke="#1e293b" stroke-width="1" opacity="0.7">
+    <path d="M0 160 H800 M0 320 H800 M0 480 H800 M0 640 H800 M0 800 H800 M0 960 H800"/>
+    <path d="M160 0 V1120 M320 0 V1120 M480 0 V1120 M640 0 V1120"/>
+  </g>
+
+  <!-- Top accent bar -->
+  <rect x="64" y="64" width="672" height="6" rx="3" fill="url(#accent)"/>
+  <text x="64" y="106" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="4" fill="#38bdf8">THE COMPANION TO CONCURRENCY NINJA</text>
+
+  <!-- Title -->
+  <text x="64" y="218" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="94" font-weight="900" fill="#f8fafc" letter-spacing="-2">SYSTEMS</text>
+  <text x="64" y="312" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="94" font-weight="900" fill="url(#accent)" letter-spacing="-2">NINJA</text>
+
+  <!-- Subtitle -->
+  <text x="64" y="366" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="500" fill="#cbd5e1">From Silicon to Fiber Cable — Without the Jargon</text>
+  <text x="64" y="400" font-family="Consolas, Cascadia Mono, monospace" font-size="18" fill="#94a3b8">Modern CPUs • Caches • Virtual Memory • Linux • Networking • C11</text>
+
+  <!-- Center Visual: Stylized Stack / Latency Map Diagram -->
+  <g transform="translate(88, 455)">
+    <rect x="0" y="0" width="624" height="430" rx="18" fill="url(#chipGlow)" stroke="#334155" stroke-width="2"/>
+
+    <!-- Layer 1: CPU Core & Pipeline -->
+    <rect x="32" y="28" width="560" height="72" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+    <text x="54" y="58" font-family="Consolas, monospace" font-size="17" font-weight="700" fill="#38bdf8">01  SILICON CORE</text>
+    <text x="54" y="83" font-family="Segoe UI, sans-serif" font-size="15" fill="#cbd5e1">OoO Pipeline • Branch Predictor • L1 (1 ns) • MESI Coherence</text>
+    <text x="570" y="70" text-anchor="end" font-family="Consolas, monospace" font-size="16" font-weight="700" fill="#22d3ee">~1 ns</text>
+
+    <!-- Arrow -->
+    <path d="M312 100 V124" stroke="#64748b" stroke-width="2.5" stroke-dasharray="4 3"/>
+
+    <!-- Layer 2: Virtual Memory & Kernel -->
+    <rect x="32" y="124" width="560" height="72" rx="10" fill="#0f172a" stroke="#818cf8" stroke-width="2"/>
+    <text x="54" y="154" font-family="Consolas, monospace" font-size="17" font-weight="700" fill="#818cf8">02  THE KERNEL WALL</text>
+    <text x="54" y="179" font-family="Segoe UI, sans-serif" font-size="15" fill="#cbd5e1">Page Tables • TLB Shootdowns • Syscalls • Futex • Jitter</text>
+    <text x="570" y="166" text-anchor="end" font-family="Consolas, monospace" font-size="16" font-weight="700" fill="#a5b4fc">~100 ns</text>
+
+    <!-- Arrow -->
+    <path d="M312 196 V220" stroke="#64748b" stroke-width="2.5" stroke-dasharray="4 3"/>
+
+    <!-- Layer 3: IPC & Async I/O -->
+    <rect x="32" y="220" width="560" height="72" rx="10" fill="#0f172a" stroke="#c084fc" stroke-width="2"/>
+    <text x="54" y="250" font-family="Consolas, monospace" font-size="17" font-weight="700" fill="#c084fc">03  IPC &amp; ASYNC I/O</text>
+    <text x="54" y="275" font-family="Segoe UI, sans-serif" font-size="15" fill="#cbd5e1">Shared Memory Rings • Page Cache • epoll • io_uring</text>
+    <text x="570" y="262" text-anchor="end" font-family="Consolas, monospace" font-size="16" font-weight="700" fill="#e879f9">~1 µs</text>
+
+    <!-- Arrow -->
+    <path d="M312 292 V316" stroke="#64748b" stroke-width="2.5" stroke-dasharray="4 3"/>
+
+    <!-- Layer 4: Wire & Kernel Bypass -->
+    <rect x="32" y="316" width="560" height="72" rx="10" fill="#0f172a" stroke="#f472b6" stroke-width="2"/>
+    <text x="54" y="346" font-family="Consolas, monospace" font-size="17" font-weight="700" fill="#f472b6">04  THE WIRE</text>
+    <text x="54" y="371" font-family="Segoe UI, sans-serif" font-size="15" fill="#cbd5e1">NIC DMA Rings • NAPI • TCP Traps • AF_XDP • Kernel Bypass</text>
+    <text x="570" y="358" text-anchor="end" font-family="Consolas, monospace" font-size="16" font-weight="700" fill="#f9a8d4">~2–15 µs</text>
+  </g>
+
+  <!-- Bottom tagline & Author -->
+  <line x1="64" y1="955" x2="736" y2="955" stroke="#334155" stroke-width="1.5"/>
+  <text x="64" y="1002" font-family="Segoe UI, Roboto, sans-serif" font-size="22" font-weight="600" fill="#e2e8f0">Visual. Sarcastic. Ruthlessly Accurate.</text>
+  <text x="64" y="1036" font-family="Consolas, monospace" font-size="17" fill="#94a3b8">Pure C11 / POSIX • Zero Fluff • Verified With perf &amp; Hardware Truth</text>
+</svg>

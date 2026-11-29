@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" width="880" height="460">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="13" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.1" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.65"/>
+    </pattern>
+    <marker id="ink-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 2 Q6 5 10 6 Q6 7 1 10" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+    </marker>
+    <marker id="green-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 2 Q6 5 10 6 Q6 7 1 10" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round"/>
+    </marker>
+    <marker id="blue-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 2 Q6 5 10 6 Q6 7 1 10" fill="none" stroke="#0369a1" stroke-width="2" stroke-linecap="round"/>
+    </marker>
+  </defs>
+
+  <rect width="880" height="460" rx="14" fill="#fffdf7"/>
+  <rect width="880" height="460" rx="14" fill="url(#dots)"/>
+  <rect x="8" y="8" width="864" height="444" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
+
+  <!-- Title highlight -->
+  <path d="M26 42 Q270 36 610 41 L607 56 Q270 52 24 55 Z" fill="#fef08a" opacity="0.85" filter="url(#sketch)"/>
+  <text x="30" y="48" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="21" font-weight="700" fill="#0f172a">Lock-Free SPSC Shared-Memory Ring Buffer (64B Padded)</text>
+  <text x="32" y="72" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="13" fill="#475569">One writer owns tail, one reader owns head. Separate cache lines kill false sharing dead.</text>
+
+  <!-- Top row: Cache-line padded control headers -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="2">
+    <!-- Producer cache line -->
+    <rect x="34" y="96" width="380" height="86" rx="9" fill="#dcfce7" stroke="#15803d"/>
+    <!-- Consumer cache line -->
+    <rect x="466" y="96" width="380" height="86" rx="9" fill="#e0f2fe" stroke="#0369a1"/>
+    <!-- Lightning divider: no false sharing -->
+    <line x1="440" y1="92" x2="440" y2="188" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="5 4"/>
+
+    <!-- Ring buffer slots (8 slots: power of 2!) -->
+    <rect x="34"  y="246" width="96" height="68" rx="6" fill="#f1f5f9"/>
+    <rect x="136" y="246" width="96" height="68" rx="6" fill="#f1f5f9"/>
+    <rect x="238" y="246" width="96" height="68" rx="6" fill="#fef3c7"/>
+    <rect x="340" y="246" width="96" height="68" rx="6" fill="#fef3c7"/>
+    <rect x="442" y="246" width="96" height="68" rx="6" fill="#fef3c7"/>
+    <rect x="544" y="246" width="96" height="68" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="2.2"/>
+    <rect x="646" y="246" width="96" height="68" rx="6" fill="#f1f5f9"/>
+    <rect x="748" y="246" width="96" height="68" rx="6" fill="#f1f5f9"/>
+
+    <!-- Arrows from producer & consumer to slots -->
+    <path d="M224 182 Q240 212 586 242" fill="none" stroke="#15803d" stroke-width="2.2" marker-end="url(#green-arrow)"/>
+    <path d="M656 182 Q610 212 292 242" fill="none" stroke="#0369a1" stroke-width="2.2" marker-end="url(#blue-arrow)"/>
+
+    <!-- Wrap-around arrow under slots -->
+    <path d="M796 318 Q796 352 440 352 Q82 352 82 320" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ink-arrow)"/>
+  </g>
+
+  <!-- Producer Cache Line Text -->
+  <text x="224" y="118" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="14" font-weight="700" fill="#14532d">Cache Line 0: Producer (alignas(64))</text>
+  <text x="224" y="140" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="12" font-weight="700" fill="#1e293b">_Atomic uint64_t tail = 5;</text>
+  <text x="224" y="160" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="11" fill="#166534">1. write buf[tail &amp; MASK]</text>
+  <text x="224" y="175" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="11" fill="#166534">2. store(tail+1, memory_order_release)</text>
+
+  <!-- Consumer Cache Line Text -->
+  <text x="656" y="118" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="14" font-weight="700" fill="#0c4a6e">Cache Line 1: Consumer (alignas(64))</text>
+  <text x="656" y="140" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="12" font-weight="700" fill="#1e293b">_Atomic uint64_t head = 2;</text>
+  <text x="656" y="160" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="11" fill="#0369a1">1. load(tail, memory_order_acquire)</text>
+  <text x="656" y="175" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="11" fill="#0369a1">2. read buf[head &amp; MASK], release head+1</text>
+
+  <!-- Divider label -->
+  <text x="440" y="204" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#dc2626">64B boundary</text>
+
+  <!-- Slot labels -->
+  <g font-family="Consolas, 'Cascadia Code', monospace" font-size="12" text-anchor="middle" fill="#1e293b">
+    <text x="82"  y="268" fill="#64748b">[0]</text><text x="82"  y="292" fill="#94a3b8">free</text>
+    <text x="184" y="268" fill="#64748b">[1]</text><text x="184" y="292" fill="#94a3b8">free</text>
+    <text x="286" y="268" font-weight="700" fill="#0369a1">[2] HEAD</text><text x="286" y="292" font-weight="700">msg A</text>
+    <text x="388" y="268" font-weight="700">[3]</text><text x="388" y="292" font-weight="700">msg B</text>
+    <text x="490" y="268" font-weight="700">[4]</text><text x="490" y="292" font-weight="700">msg C</text>
+    <text x="592" y="268" font-weight="700" fill="#15803d">[5] TAIL</text><text x="592" y="292" fill="#15803d">writing</text>
+    <text x="694" y="268" fill="#64748b">[6]</text><text x="694" y="292" fill="#94a3b8">free</text>
+    <text x="796" y="268" fill="#64748b">[7]</text><text x="796" y="292" fill="#94a3b8">free</text>
+  </g>
+
+  <text x="440" y="344" text-anchor="middle" font-family="Consolas, 'Cascadia Code', monospace" font-size="11.5" font-weight="700" fill="#475569">Index wraps via bitwise AND: idx &amp; (CAP - 1)   (no slow % division!)</text>
+
+  <!-- Sticky note -->
+  <g filter="url(#sketch)">
+    <rect x="34" y="376" width="812" height="58" rx="6" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.8"/>
+  </g>
+  <text x="48" y="400" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">Why monotonic uint64_t counters? Full is simply (tail - head == CAP) and Empty is (tail == head) — zero wasted slots,</text>
+  <text x="48" y="421" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">and a 64-bit counter won't wrap for 584 years even at 1 billion messages/sec.</text>
+</svg>

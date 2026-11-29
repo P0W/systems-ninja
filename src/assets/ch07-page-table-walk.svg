@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" width="880" height="460">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="11" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.1" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.65"/>
+    </pattern>
+    <marker id="ink-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 2 Q6 5 10 6 Q6 7 1 10" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+    </marker>
+    <marker id="red-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 2 Q6 5 10 6 Q6 7 1 10" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+    </marker>
+  </defs>
+
+  <!-- Paper background -->
+  <rect width="880" height="460" rx="14" fill="#fffdf7"/>
+  <rect width="880" height="460" rx="14" fill="url(#dots)"/>
+  <rect x="8" y="8" width="864" height="444" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
+
+  <!-- Title highlight -->
+  <path d="M26 42 Q290 36 620 41 L616 56 Q290 52 24 55 Z" fill="#fef08a" opacity="0.85" filter="url(#sketch)"/>
+  <text x="30" y="48" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="21" font-weight="700" fill="#0f172a">x86-64 4-Level Page Table Walk (on a TLB Miss)</text>
+  <text x="32" y="71" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="13" fill="#475569">One "simple" pointer dereference can trigger 4 extra memory reads before touching your data!</text>
+
+  <!-- Virtual Address Bit Bar -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="44" y="96" width="118" height="42" rx="5" fill="#f1f5f9"/>
+    <rect x="162" y="96" width="122" height="42" rx="5" fill="#dcfce7"/>
+    <rect x="284" y="96" width="122" height="42" rx="5" fill="#e0f2fe"/>
+    <rect x="406" y="96" width="122" height="42" rx="5" fill="#ede9fe"/>
+    <rect x="528" y="96" width="122" height="42" rx="5" fill="#fef3c7"/>
+    <rect x="650" y="96" width="186" height="42" rx="5" fill="#fee2e2"/>
+  </g>
+  <g font-family="Consolas, 'Cascadia Code', monospace" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="middle">
+    <text x="103" y="114">63..48 (Sign)</text>
+    <text x="103" y="130" font-weight="400" fill="#64748b">16b canonical</text>
+    <text x="223" y="114">47..39 (9b)</text>
+    <text x="223" y="130" fill="#166534">PML4 idx</text>
+    <text x="345" y="114">38..30 (9b)</text>
+    <text x="345" y="130" fill="#075985">PDPT idx</text>
+    <text x="467" y="114">29..21 (9b)</text>
+    <text x="467" y="130" fill="#5b21b6">PD idx</text>
+    <text x="589" y="114">20..12 (9b)</text>
+    <text x="589" y="130" fill="#92400e">PT idx</text>
+    <text x="743" y="114">11..0 (12 bits)</text>
+    <text x="743" y="130" fill="#991b1b">Page Offset (4 KB)</text>
+  </g>
+
+  <!-- CR3 Register + 4 Tables + Physical Frame -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- CR3 -->
+    <rect x="34" y="218" width="90" height="58" rx="8" fill="#fef9c3"/>
+    <!-- PML4 -->
+    <rect x="158" y="198" width="108" height="106" rx="8" fill="#dcfce7"/>
+    <line x1="158" y1="244" x2="266" y2="244" stroke="#166534" stroke-width="1.5"/>
+    <line x1="158" y1="264" x2="266" y2="264" stroke="#166534" stroke-width="1.5"/>
+    <!-- PDPT -->
+    <rect x="300" y="198" width="108" height="106" rx="8" fill="#e0f2fe"/>
+    <line x1="300" y1="244" x2="408" y2="244" stroke="#075985" stroke-width="1.5"/>
+    <line x1="300" y1="264" x2="408" y2="264" stroke="#075985" stroke-width="1.5"/>
+    <!-- PD -->
+    <rect x="442" y="198" width="108" height="106" rx="8" fill="#ede9fe"/>
+    <line x1="442" y1="244" x2="550" y2="244" stroke="#5b21b6" stroke-width="1.5"/>
+    <line x1="442" y1="264" x2="550" y2="264" stroke="#5b21b6" stroke-width="1.5"/>
+    <!-- PT -->
+    <rect x="584" y="198" width="108" height="106" rx="8" fill="#fef3c7"/>
+    <line x1="584" y1="244" x2="692" y2="244" stroke="#92400e" stroke-width="1.5"/>
+    <line x1="584" y1="264" x2="692" y2="264" stroke="#92400e" stroke-width="1.5"/>
+    <!-- Physical 4KB Page -->
+    <rect x="730" y="194" width="116" height="114" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2.4"/>
+    <rect x="742" y="256" width="92" height="24" rx="4" fill="#fca5a5" stroke="#991b1b" stroke-width="1.6"/>
+  </g>
+
+  <!-- Arrows from VA bits down to tables -->
+  <g fill="none" stroke="#475569" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#ink-arrow)" filter="url(#sketch)">
+    <path d="M223 138 L212 194"/>
+    <path d="M345 138 L354 194"/>
+    <path d="M467 138 L496 194"/>
+    <path d="M589 138 L638 194"/>
+    <path d="M743 138 Q788 158 788 190"/>
+  </g>
+
+  <!-- Chain arrows CR3 -> PML4 -> PDPT -> PD -> PT -> Phys -->
+  <g fill="none" stroke="#1e293b" stroke-width="2.2" marker-end="url(#ink-arrow)" filter="url(#sketch)">
+    <path d="M124 247 L154 247"/>
+    <path d="M266 254 L296 254"/>
+    <path d="M408 254 L438 254"/>
+    <path d="M550 254 L580 254"/>
+  </g>
+  <path d="M692 254 L726 254" fill="none" stroke="#dc2626" stroke-width="2.4" marker-end="url(#red-arrow)" filter="url(#sketch)"/>
+
+  <!-- Crisp Labels inside boxes -->
+  <g font-family="'Segoe Print', 'Comic Sans MS', cursive" text-anchor="middle" fill="#0f172a">
+    <text x="79" y="242" font-size="14" font-weight="700">CR3 Reg</text>
+    <text x="79" y="262" font-size="11" fill="#713f12">per-process</text>
+
+    <text x="212" y="222" font-size="13.5" font-weight="700">L4: PML4</text>
+    <text x="212" y="259" font-family="Consolas, monospace" font-size="11" fill="#166534">Read #1</text>
+    <text x="212" y="289" font-size="11" fill="#334155">512 entries</text>
+
+    <text x="354" y="222" font-size="13.5" font-weight="700">L3: PDPT</text>
+    <text x="354" y="259" font-family="Consolas, monospace" font-size="11" fill="#075985">Read #2</text>
+    <text x="354" y="289" font-size="11" fill="#334155">1 GB stop?</text>
+
+    <text x="496" y="222" font-size="13.5" font-weight="700">L2: PD</text>
+    <text x="496" y="259" font-family="Consolas, monospace" font-size="11" fill="#5b21b6">Read #3</text>
+    <text x="496" y="289" font-size="11" fill="#334155">2 MB stop?</text>
+
+    <text x="638" y="222" font-size="13.5" font-weight="700">L1: PT</text>
+    <text x="638" y="259" font-family="Consolas, monospace" font-size="11" fill="#92400e">Read #4</text>
+    <text x="638" y="289" font-size="11" fill="#334155">4 KB PTE</text>
+
+    <text x="788" y="220" font-size="13" font-weight="700" fill="#991b1b">RAM Frame</text>
+    <text x="788" y="238" font-size="11" fill="#7f1d1d">(4 KB page)</text>
+    <text x="788" y="272" font-family="Consolas, monospace" font-size="11" font-weight="700" fill="#7f1d1d">Read #5: Data</text>
+  </g>
+
+  <!-- TLB Fast Path vs Miss Callout -->
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="1.8">
+    <rect x="34" y="334" width="380" height="44" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+    <rect x="434" y="334" width="412" height="44" rx="7" fill="#fee2e2" stroke="#dc2626"/>
+    <rect x="34" y="392" width="812" height="44" rx="6" fill="#fef9c3" stroke="#ca8a04"/>
+  </g>
+  <text x="48" y="361" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="13" font-weight="700" fill="#166534">TLB Hit: ~0.5-1 ns (0 extra reads, instant!)</text>
+  <text x="448" y="361" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="13" font-weight="700" fill="#991b1b">TLB Miss: 4-level walk (~15-300+ ns stall!)</text>
+  <text x="48" y="419" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">Tip: L2 STLB holds ~1,536-2,048 4KB entries (~6-8 MB reach). Random access beyond 8 MB = TLB thrash!</text>
+</svg>

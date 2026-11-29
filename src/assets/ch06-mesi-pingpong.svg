@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 390" width="880" height="390">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="5" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.65"/>
+    </pattern>
+  </defs>
+  <rect width="880" height="390" rx="14" fill="#fffdf7"/>
+  <rect width="880" height="390" rx="14" fill="url(#dots)"/>
+  <rect x="7" y="7" width="866" height="376" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
+  <text x="28" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" font-weight="800" fill="#0f172a">MESI CACHE COHERENCE: WHY TWO CORES WRITING ONE CACHE LINE CRAWL</text>
+  <text x="28" y="60" font-family="Consolas, monospace" font-size="12" fill="#475569">Every 64B line in L1 is M, E, S, or I. Writing to S/I requires exclusive ownership (E→M is silent).</text>
+
+  <!-- 4 state pills -->
+  <g font-family="Consolas, monospace" font-size="12" font-weight="800" text-anchor="middle">
+    <rect x="28"  y="80" width="196" height="44" rx="8" fill="#fee2e2" stroke="#dc2626" filter="url(#sketch)"/><text x="126" y="100" fill="#b91c1c">M — MODIFIED</text><text x="126" y="116" fill="#334155" font-size="10.5" font-weight="400">Dirty, only I have it</text>
+    <rect x="237" y="80" width="196" height="44" rx="8" fill="#dcfce7" stroke="#16a34a" filter="url(#sketch)"/><text x="335" y="100" fill="#166534">E — EXCLUSIVE</text><text x="335" y="116" fill="#334155" font-size="10.5" font-weight="400">Clean, only I have it</text>
+    <rect x="446" y="80" width="196" height="44" rx="8" fill="#dbeafe" stroke="#0284c7" filter="url(#sketch)"/><text x="544" y="100" fill="#0369a1">S — SHARED</text><text x="544" y="116" fill="#334155" font-size="10.5" font-weight="400">Clean, others may read</text>
+    <rect x="655" y="80" width="197" height="44" rx="8" fill="#f1f5f9" stroke="#475569" filter="url(#sketch)"/><text x="753" y="100" fill="#1e293b">I — INVALID</text><text x="753" y="116" fill="#334155" font-size="10.5" font-weight="400">Stale! Must re-fetch</text>
+  </g>
+
+  <!-- Ping Pong Box -->
+  <rect x="28" y="146" width="824" height="218" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="2" filter="url(#sketch)"/>
+  <text x="46" y="172" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#b45309">CACHE-LINE PING-PONG (Core 0 and Core 1 both increment variables on the SAME 64B line)</text>
+
+  <!-- Core 0 -->
+  <rect x="48" y="192" width="210" height="120" rx="8" fill="#fffdf7" stroke="#0284c7" stroke-width="2" filter="url(#sketch)"/>
+  <text x="153" y="218" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#0284c7" text-anchor="middle">CORE 0 (L1)</text>
+  <text x="153" y="246" font-family="Consolas, monospace" font-size="12" fill="#1e293b" text-anchor="middle">1. Wants to write `a++`</text>
+  <text x="153" y="268" font-family="Consolas, monospace" font-size="12" fill="#b91c1c" text-anchor="middle">State: I → M (owns line)</text>
+  <text x="153" y="294" font-family="Consolas, monospace" font-size="12" fill="#475569" text-anchor="middle">3. Invalidated → State: I</text>
+
+  <!-- Interconnect arrows -->
+  <g font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">
+    <line x1="268" y1="228" x2="606" y2="228" stroke="#dc2626" stroke-width="2.5" filter="url(#sketch)"/>
+    <polygon points="612,228 602,222 602,234" fill="#dc2626" filter="url(#sketch)"/>
+    <text x="440" y="218" fill="#dc2626">RFO (Read For Ownership) — "INVALIDATE YOUR COPY!"</text>
+
+    <line x1="612" y1="282" x2="274" y2="282" stroke="#d97706" stroke-width="2.5" filter="url(#sketch)"/>
+    <polygon points="268,282 278,276 278,288" fill="#d97706" filter="url(#sketch)"/>
+    <text x="440" y="272" fill="#b45309">Core 1 RFO — "NOW GIVE IT BACK TO ME!" (~30–60 ns)</text>
+  </g>
+
+  <!-- Core 1 -->
+  <rect x="622" y="192" width="210" height="120" rx="8" fill="#fffdf7" stroke="#d97706" stroke-width="2" filter="url(#sketch)"/>
+  <text x="727" y="218" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#b45309" text-anchor="middle">CORE 1 (L1)</text>
+  <text x="727" y="246" font-family="Consolas, monospace" font-size="12" fill="#475569" text-anchor="middle">1. Invalidated → State: I</text>
+  <text x="727" y="268" font-family="Consolas, monospace" font-size="12" fill="#1e293b" text-anchor="middle">2. Wants to write `b++`</text>
+  <text x="727" y="294" font-family="Consolas, monospace" font-size="12" fill="#b91c1c" text-anchor="middle">State: I → M (steals back!)</text>
+
+  <text x="440" y="346" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="700" fill="#dc2626" text-anchor="middle">Result: Two "independent" threads run 5×–20× SLOWER than 1 thread! (Modern Intel/AMD use MESIF/MOESI.)</text>
+</svg>

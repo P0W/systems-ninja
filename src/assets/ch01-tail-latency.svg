@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 390" width="860" height="390">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="5" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.65"/>
+    </pattern>
+  </defs>
+  <rect width="860" height="390" rx="14" fill="#fffdf7"/>
+  <rect width="860" height="390" rx="14" fill="url(#dots)"/>
+  <rect x="7" y="7" width="846" height="376" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
+  <text x="32" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" font-weight="800" fill="#0f172a">THE AVERAGE LATENCY LIE (WHY MEAN = 12 µs HIDES A 4,000 µs CLIFF)</text>
+  <text x="32" y="60" font-family="Consolas, monospace" font-size="13" fill="#475569">In 1,000,000 requests: 99% finish in ~8 µs, while 0.1% stall for 4,000 µs. Mean = 12 µs. Your customer rage-quits.</text>
+
+  <!-- Axes -->
+  <line x1="70" y1="305" x2="810" y2="305" stroke="#e2e8f0" stroke-width="2" filter="url(#sketch)"/>
+  <line x1="70" y1="95" x2="70" y2="305" stroke="#e2e8f0" stroke-width="2" filter="url(#sketch)"/>
+  <text x="26" y="205" transform="rotate(-90 26 205)" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="700" fill="#475569" text-anchor="middle">Latency (µs)</text>
+  <text x="440" y="340" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="700" fill="#475569" text-anchor="middle">Percentile (Sorted Requests: Fastest → Slowest)</text>
+
+  <!-- Histogram / Curve bars -->
+  <!-- p10 to p95: tiny happy green bars -->
+  <rect x="95"  y="287" width="44" height="18" rx="3" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <rect x="155" y="286" width="44" height="19" rx="3" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <rect x="215" y="285" width="44" height="20" rx="3" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <rect x="275" y="284" width="44" height="21" rx="3" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <rect x="335" y="282" width="44" height="23" rx="3" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <rect x="395" y="280" width="44" height="25" rx="3" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <rect x="455" y="276" width="44" height="29" rx="3" fill="#84cc16" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <rect x="515" y="270" width="44" height="35" rx="3" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <!-- p99 (still mostly flat at 14 µs) -->
+  <rect x="585" y="268" width="52" height="37" rx="4" fill="#f97316" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <!-- p99.9 -->
+  <rect x="655" y="155" width="52" height="150" rx="4" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <!-- p99.99 -->
+  <rect x="725" y="102" width="56" height="203" rx="4" fill="#ec4899" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+
+  <!-- X-axis labels -->
+  <g font-family="Consolas, monospace" font-size="12" fill="#334155" text-anchor="middle">
+    <text x="117" y="322">p10</text>
+    <text x="237" y="322">p50</text>
+    <text x="357" y="322">p75</text>
+    <text x="477" y="322">p90</text>
+    <text x="537" y="322">p95</text>
+    <text x="611" y="322" fill="#fb923c" font-weight="700">p99</text>
+    <text x="681" y="322" fill="#dc2626" font-weight="700">p99.9</text>
+    <text x="753" y="322" fill="#f472b6" font-weight="700">p99.99</text>
+  </g>
+
+  <!-- Mean dashed line -->
+  <line x1="70" y1="278" x2="810" y2="278" stroke="#0284c7" stroke-width="2" stroke-dasharray="6 4" filter="url(#sketch)"/>
+  <rect x="110" y="242" width="215" height="28" rx="6" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <text x="217" y="261" font-family="Consolas, monospace" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">MEAN = 12 µs ("All Green!")</text>
+
+  <!-- Callout box on tail -->
+  <rect x="440" y="96" width="205" height="78" rx="8" fill="#ffffff" stroke="#f472b6" stroke-width="2" filter="url(#sketch)"/>
+  <text x="454" y="118" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#f472b6">WHERE MONEY DIES</text>
+  <text x="454" y="138" font-family="Consolas, monospace" font-size="12" fill="#1e293b">p99.99 = 4,000 µs</text>
+  <text x="454" y="158" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12" fill="#475569">At 10k msg/s, hits ~1×</text>
+  <text x="454" y="170" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="11" fill="#b45309">PER SECOND ON AVERAGE.</text>
+  <path d="M645 130 L722 118" stroke="#f472b6" stroke-width="2" stroke-dasharray="4 3" filter="url(#sketch)"/>
+
+  <!-- Footer punchline -->
+  <rect x="32" y="355" width="796" height="24" rx="5" fill="#ffffff" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <text x="430" y="371" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" font-weight="600" fill="#0284c7" text-anchor="middle">Rule #1: In low-latency systems, p50 is for vanity slides. p99.9 and p99.99 are what pay the bills.</text>
+</svg>

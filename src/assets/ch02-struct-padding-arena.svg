@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" width="880" height="420">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="5" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.65"/>
+    </pattern>
+  </defs>
+  <rect width="880" height="420" rx="14" fill="#fffdf7"/>
+  <rect width="880" height="420" rx="14" fill="url(#dots)"/>
+  <rect x="7" y="7" width="866" height="406" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
+  <text x="28" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" font-weight="800" fill="#0f172a">SILENT RAM TAX: STRUCT PADDING &amp; MALLOC ARENA CLIFFS</text>
+  <text x="28" y="60" font-family="Consolas, monospace" font-size="13" fill="#475569">Same 3 fields, 33% smaller in L1 cache. And why calling malloc() on a hot path is a latency grenade.</text>
+
+  <!-- Top half: Struct Padding -->
+  <rect x="28" y="78" width="824" height="158" rx="10" fill="#ffffff" stroke="#f1f5f9" stroke-width="1.5" filter="url(#sketch)"/>
+  <text x="46" y="102" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#dc2626">BAD FIELD ORDER (LP64 / x86-64 ABI) — 24 BYTES (11 BYTES OF DEAD AIR)</text>
+  <!-- 24 byte blocks -->
+  <g font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">
+    <rect x="46"  y="112" width="40"  height="32" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="66"  y="132" fill="#fffdf7">c(1)</text>
+    <rect x="90"  y="112" width="180" height="32" rx="4" fill="#e2e8f0" stroke="#dc2626" stroke-dasharray="4 2" filter="url(#sketch)"/><text x="180" y="132" fill="#b91c1c">7B PADDING</text>
+    <rect x="274" y="112" width="220" height="32" rx="4" fill="#e0e7ff" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="384" y="132" fill="#0f172a">price (uint64_t: 8B)</text>
+    <rect x="498" y="112" width="110" height="32" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="553" y="132" fill="#fffdf7">qty (4B)</text>
+    <rect x="612" y="112" width="110" height="32" rx="4" fill="#e2e8f0" stroke="#dc2626" stroke-dasharray="4 2" filter="url(#sketch)"/><text x="667" y="132" fill="#b91c1c">4B TAIL PAD</text>
+    <text x="786" y="133" fill="#dc2626" font-size="14">24 B</text>
+  </g>
+
+  <text x="46" y="172" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#15803d">LARGEST-TO-SMALLEST ORDER — 16 BYTES (ONLY 3B TAIL PAD → 50% MORE ORDERS PER CACHE LINE!)</text>
+  <g font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">
+    <rect x="46"  y="182" width="220" height="32" rx="4" fill="#e0e7ff" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="156" y="202" fill="#0f172a">price (uint64_t: 8B)</text>
+    <rect x="270" y="182" width="110" height="32" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="325" y="202" fill="#fffdf7">qty (4B)</text>
+    <rect x="384" y="182" width="40"  height="32" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="404" y="202" fill="#fffdf7">c(1)</text>
+    <rect x="428" y="182" width="84"  height="32" rx="4" fill="#f1f5f9" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="470" y="202" fill="#475569">3B pad</text>
+    <text x="560" y="203" fill="#15803d" font-size="14">16 B (4 per 64B line!)</text>
+  </g>
+
+  <!-- Bottom half: malloc vs Pool -->
+  <rect x="28" y="252" width="400" height="148" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2" filter="url(#sketch)"/>
+  <text x="46" y="278" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#dc2626">HOT-PATH malloc() = RANDOM LANDMINES</text>
+  <g font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#334155">
+    <text x="46" y="304">• Fast path: ~25 ns (thread cache hit)</text>
+    <text x="46" y="326" fill="#b91c1c">• Arena lock contention: ~500 ns – 5 µs</text>
+    <text x="46" y="348" fill="#dc2626">• brk()/mmap() + page fault: ~5 – 50 µs!</text>
+    <text x="46" y="374" font-family="Consolas, monospace" font-size="12" fill="#b45309">Result: p50 looks fine; p99.9 explodes.</text>
+  </g>
+
+  <rect x="452" y="252" width="400" height="148" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2" filter="url(#sketch)"/>
+  <text x="470" y="278" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#15803d">PRE-ALLOCATED SLAB / ARENA POOL</text>
+  <g font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#334155">
+    <text x="470" y="304">• Allocate &amp; prefault ONCE at startup</text>
+    <text x="470" y="326" fill="#166534">• Hot path = pop index from free-list (~2 ns)</text>
+    <text x="470" y="348" fill="#166534">• Zero syscalls, zero locks, zero page faults</text>
+    <text x="470" y="374" font-family="Consolas, monospace" font-size="12" fill="#15803d">Result: Flat, boring, predictable p99.99.</text>
+  </g>
+</svg>

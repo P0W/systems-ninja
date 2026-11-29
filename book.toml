@@ -1,0 +1,41 @@
+[book]
+title = "Systems Ninja"
+authors = ["P0W"]
+description = "A visual, sarcastic, hardware-truth field manual for modern CPUs, Linux internals, OS mechanics, and low-latency networking. Pure C11/POSIX. Zero hand-waving."
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+default-theme = "navy"
+preferred-dark-theme = "navy"
+git-repository-url = "https://github.com/P0W/systems-ninja"
+edit-url-template = "https://github.com/P0W/systems-ninja/edit/main/{path}"
+site-url = "/systems-ninja/"
+no-section-label = false
+additional-css = ["theme/custom.css"]
+
+[output.html.fold]
+enable = true
+level = 1
+
+[output.html.search]
+enable = true
+limit-results = 30
+use-boolean-and = true
+boost-title = 2
+boost-hierarchy = 2
+boost-paragraph = 1
+expand = true
+heading-split-level = 3
+
+[output.html.playground]
+editable = false
+copy-js = true
+line-numbers = true
+
+[output.html.print]
+enable = true

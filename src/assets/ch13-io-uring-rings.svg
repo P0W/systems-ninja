@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" width="880" height="460">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="33" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.1" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.65"/>
+    </pattern>
+    <marker id="ink-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 2 Q6 5 10 6 Q6 7 1 10" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+    </marker>
+    <marker id="green-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 2 Q6 5 10 6 Q6 7 1 10" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round"/>
+    </marker>
+    <marker id="blue-arrow" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 2 Q6 5 10 6 Q6 7 1 10" fill="none" stroke="#0369a1" stroke-width="2" stroke-linecap="round"/>
+    </marker>
+  </defs>
+
+  <rect width="880" height="460" rx="14" fill="#fffdf7"/>
+  <rect width="880" height="460" rx="14" fill="url(#dots)"/>
+  <rect x="8" y="8" width="864" height="444" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
+
+  <!-- Title highlight -->
+  <path d="M26 42 Q265 36 595 41 L592 56 Q265 52 24 55 Z" fill="#fef08a" opacity="0.85" filter="url(#sketch)"/>
+  <text x="30" y="48" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="21" font-weight="700" fill="#0f172a">io_uring: Two Shared Lock-Free Rings (Zero-Syscall I/O)</text>
+  <text x="32" y="72" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="13" fill="#475569">True completion-based async I/O for BOTH NVMe disk AND sockets — batched via mmap'd rings!</text>
+
+  <g filter="url(#sketch)" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- User Space container -->
+    <rect x="26" y="96" width="214" height="270" rx="10" fill="#e0f2fe" stroke="#0369a1"/>
+    <!-- Kernel Space container -->
+    <rect x="640" y="96" width="214" height="270" rx="10" fill="#ede9fe" stroke="#6d28d9"/>
+
+    <!-- Center: Shared mmap'd rings -->
+    <!-- SQ Ring -->
+    <rect x="278" y="102" width="324" height="106" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2.2"/>
+    <rect x="296" y="148" width="66" height="34" rx="5" fill="#ffffff"/>
+    <rect x="368" y="148" width="66" height="34" rx="5" fill="#bbf7d0"/>
+    <rect x="440" y="148" width="66" height="34" rx="5" fill="#bbf7d0"/>
+    <rect x="512" y="148" width="66" height="34" rx="5" fill="#ffffff"/>
+
+    <!-- CQ Ring -->
+    <rect x="278" y="252" width="324" height="106" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2.2"/>
+    <rect x="296" y="298" width="66" height="34" rx="5" fill="#fde68a"/>
+    <rect x="368" y="298" width="66" height="34" rx="5" fill="#fde68a"/>
+    <rect x="440" y="298" width="66" height="34" rx="5" fill="#ffffff"/>
+    <rect x="512" y="298" width="66" height="34" rx="5" fill="#ffffff"/>
+
+    <!-- Arrows -->
+    <!-- User -> SQ -->
+    <path d="M240 155 L273 155" fill="none" stroke="#15803d" stroke-width="2.4" marker-end="url(#green-arrow)"/>
+    <!-- SQ -> Kernel -->
+    <path d="M602 155 L635 155" fill="none" stroke="#15803d" stroke-width="2.4" marker-end="url(#green-arrow)"/>
+    <!-- Kernel -> CQ -->
+    <path d="M640 305 L607 305" fill="none" stroke="#0369a1" stroke-width="2.4" marker-end="url(#blue-arrow)"/>
+    <!-- CQ -> User -->
+    <path d="M278 305 L245 305" fill="none" stroke="#0369a1" stroke-width="2.4" marker-end="url(#blue-arrow)"/>
+  </g>
+
+  <!-- User space text -->
+  <text x="133" y="124" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="15" font-weight="700" fill="#0c4a6e">User Space App</text>
+  <text x="133" y="150" text-anchor="middle" font-family="Consolas, monospace" font-size="11.5" font-weight="700" fill="#15803d">1. Push N SQEs</text>
+  <text x="133" y="170" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#1e293b">READ / WRITE / SEND</text>
+  <text x="133" y="187" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#1e293b">ACCEPT / FSYNC</text>
+
+  <text x="133" y="226" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#0369a1">io_uring_enter()</text>
+  <text x="133" y="244" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="11" fill="#334155">(1 batched syscall,</text>
+  <text x="133" y="260" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="11" fill="#334155">or 0 with SQPOLL!)</text>
+
+  <text x="133" y="302" text-anchor="middle" font-family="Consolas, monospace" font-size="11.5" font-weight="700" fill="#92400e">4. Reap N CQEs</text>
+  <text x="133" y="322" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#1e293b">cqe-&gt;user_data</text>
+  <text x="133" y="340" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#1e293b">cqe-&gt;res (bytes/err)</text>
+
+  <!-- SQ Ring text -->
+  <text x="440" y="124" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="14" font-weight="700" fill="#14532d">Submission Queue (SQ) — mmap'd RAM</text>
+  <text x="440" y="140" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#166534">User writes TAIL  |  Kernel reads HEAD</text>
+  <g font-family="Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e293b">
+    <text x="329" y="170" fill="#94a3b8">free</text>
+    <text x="401" y="170" fill="#14532d">SQE 1</text>
+    <text x="473" y="170" fill="#14532d">SQE 2</text>
+    <text x="545" y="170" fill="#94a3b8">free</text>
+  </g>
+  <text x="440" y="199" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#166534">Registered buffers &amp; fixed FDs skip refcount + lookup!</text>
+
+  <!-- CQ Ring text -->
+  <text x="440" y="274" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="14" font-weight="700" fill="#92400e">Completion Queue (CQ) — mmap'd RAM</text>
+  <text x="440" y="290" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#78350f">Kernel writes TAIL  |  User reads HEAD</text>
+  <g font-family="Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#1e293b">
+    <text x="329" y="320" fill="#78350f">CQE 1</text>
+    <text x="401" y="320" fill="#78350f">CQE 2</text>
+    <text x="473" y="320" fill="#94a3b8">free</text>
+    <text x="545" y="320" fill="#94a3b8">free</text>
+  </g>
+  <text x="440" y="349" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" fill="#92400e">No syscall needed to reap completed CQEs!</text>
+
+  <!-- Kernel space text -->
+  <text x="747" y="124" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="15" font-weight="700" fill="#4c1d95">Linux Kernel</text>
+  <text x="747" y="152" text-anchor="middle" font-family="Consolas, monospace" font-size="11.5" font-weight="700" fill="#1e293b">2. Dispatch Async</text>
+  <text x="747" y="174" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12" fill="#334155">NVMe Block Layer</text>
+  <text x="747" y="194" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12" fill="#334155">TCP / UDP Sockets</text>
+  <text x="747" y="214" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12" fill="#334155">Timers / Pipes</text>
+
+  <text x="747" y="252" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="700" fill="#6d28d9">Optional SQPOLL:</text>
+  <text x="747" y="270" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="11" fill="#4c1d95">kernel thread polls SQ</text>
+  <text x="747" y="286" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="11" fill="#4c1d95">-&gt; 0 syscalls on hot path!</text>
+
+  <text x="747" y="324" text-anchor="middle" font-family="Consolas, monospace" font-size="11.5" font-weight="700" fill="#0369a1">3. Post CQEs</text>
+  <text x="747" y="344" text-anchor="middle" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="11.5" fill="#334155">when I/O finishes!</text>
+
+  <!-- Sticky note -->
+  <g filter="url(#sketch)">
+    <rect x="26" y="384" width="828" height="52" rx="6" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.8"/>
+  </g>
+  <text x="40" y="407" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">epoll = "Call me when this socket is READY to read."   io_uring = "Do the read/write for me and tell me when it's DONE."</text>
+  <text x="40" y="427" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">That's why io_uring unifies disk + network I/O and crushes syscall overhead (Spectre/Meltdown mitigation tax) in one stroke!</text>
+</svg>

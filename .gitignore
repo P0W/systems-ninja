@@ -1,0 +1,14 @@
+# mdBook build output
+book/
+
+# Local review/scratch notes
+peer-reviews/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.tmp
+.vscode/
+.idea/

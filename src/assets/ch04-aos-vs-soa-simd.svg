@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 390" width="880" height="390">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="5" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.65"/>
+    </pattern>
+  </defs>
+  <rect width="880" height="390" rx="14" fill="#fffdf7"/>
+  <rect width="880" height="390" rx="14" fill="url(#dots)"/>
+  <rect x="7" y="7" width="866" height="376" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
+  <text x="28" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" font-weight="800" fill="#0f172a">SIMD + DATA LAYOUT: WHY AoS CHOKES AND SoA FLIES (AVX2 = 4 DOUBLES AT ONCE)</text>
+  <text x="28" y="60" font-family="Consolas, monospace" font-size="13" fill="#475569">Goal: sum all `price` fields. Look at what actually gets dragged into a 64-byte cache line &amp; 256-bit YMM register.</text>
+
+  <!-- AoS -->
+  <rect x="28" y="80" width="824" height="122" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2" filter="url(#sketch)"/>
+  <text x="46" y="104" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#dc2626">AoS (Array of Structs): struct Order orders[N] — 75% OF EVERY CACHE LINE IS IRRELEVANT!</text>
+  <g font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">
+    <rect x="46"  y="120" width="86" height="38" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="89"  y="144" fill="#fffdf7">price[0]</text>
+    <rect x="136" y="120" width="170" height="38" rx="4" fill="#e2e8f0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="221" y="144" fill="#334155">id / qty / meta (unused)</text>
+    <rect x="314" y="120" width="86" height="38" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="357" y="144" fill="#fffdf7">price[1]</text>
+    <rect x="404" y="120" width="170" height="38" rx="4" fill="#e2e8f0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="489" y="144" fill="#334155">id / qty / meta (unused)</text>
+    <rect x="582" y="120" width="86" height="38" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="625" y="144" fill="#fffdf7">price[2]</text>
+    <rect x="672" y="120" width="160" height="38" rx="4" fill="#e2e8f0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="752" y="144" fill="#334155">id / qty / meta ...</text>
+  </g>
+  <text x="46" y="184" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#b91c1c">8B price + 24B unused = 75% of RAM bandwidth wasted on a price-only scan; usually forces scalar loops.</text>
+
+  <!-- SoA -->
+  <rect x="28" y="218" width="824" height="148" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2" filter="url(#sketch)"/>
+  <text x="46" y="242" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#15803d">SoA (Struct of Arrays): double price[N], uint32_t qty[N] — ONE CONTIGUOUS 256-BIT LOAD!</text>
+  <g font-family="Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle">
+    <rect x="46"  y="258" width="120" height="40" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="106" y="283" fill="#fffdf7">price[0]</text>
+    <rect x="172" y="258" width="120" height="40" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="232" y="283" fill="#fffdf7">price[1]</text>
+    <rect x="298" y="258" width="120" height="40" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="358" y="283" fill="#fffdf7">price[2]</text>
+    <rect x="424" y="258" width="120" height="40" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="484" y="283" fill="#fffdf7">price[3]</text>
+    <rect x="564" y="258" width="268" height="40" rx="6" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="698" y="283" fill="#0f172a">1 × vaddpd ymm0, ymm0, [rdi]</text>
+  </g>
+  <text x="46" y="328" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#166534">Every byte in the cache line is used! One AVX2 instruction adds 4 doubles (or 8 floats) in parallel lanes.</text>
+  <text x="46" y="348" font-family="Consolas, monospace" font-size="11.5" fill="#b45309">Watch out: heavy AVX-512 on older Intel Xeons can downclock turbo frequency—always benchmark with perf!</text>
+</svg>

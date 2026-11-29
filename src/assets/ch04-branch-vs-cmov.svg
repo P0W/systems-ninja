@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 340" width="880" height="340">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="5" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.65"/>
+    </pattern>
+  </defs>
+  <rect width="880" height="340" rx="14" fill="#fffdf7"/>
+  <rect width="880" height="340" rx="14" fill="url(#dots)"/>
+  <rect x="7" y="7" width="866" height="326" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
+  <text x="28" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" font-weight="800" fill="#0f172a">WHEN TO USE A BRANCH vs. BRANCHLESS (CMOV) — DON'T CARGO-CULT!</text>
+  <text x="28" y="60" font-family="Consolas, monospace" font-size="13" fill="#475569">Branchless code is NOT always faster! A well-predicted branch beats CMOV because CMOV creates a data dependency.</text>
+
+  <!-- 3 cards -->
+  <!-- Card 1 -->
+  <rect x="28" y="84" width="260" height="228" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2" filter="url(#sketch)"/>
+  <rect x="28" y="84" width="260" height="34" rx="10" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <text x="158" y="106" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">HIGHLY PREDICTABLE (&gt;95%)</text>
+  <g font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#1e293b">
+    <text x="44" y="144" font-weight="700" fill="#166534">Examples:</text>
+    <text x="44" y="164">• Error / kill-switch checks</text>
+    <text x="44" y="184">• Sorted data / common msg type</text>
+    <text x="44" y="218" font-weight="700" fill="#15803d">WINNER: Normal `if`</text>
+    <text x="44" y="240" fill="#475569">Predictor nails it (~0–1 cyc).</text>
+    <text x="44" y="260" fill="#475569">No data dependency chain!</text>
+    <text x="44" y="290" font-family="Consolas, monospace" font-size="11.5" fill="#b45309">Hint: __builtin_expect / PGO</text>
+  </g>
+
+  <!-- Card 2 -->
+  <rect x="310" y="84" width="260" height="228" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="2" filter="url(#sketch)"/>
+  <rect x="310" y="84" width="260" height="34" rx="10" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <text x="440" y="106" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">RANDOM / UNPREDICTABLE (~50%)</text>
+  <g font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#1e293b">
+    <text x="326" y="144" font-weight="700" fill="#0369a1">Examples:</text>
+    <text x="326" y="164">• Binary search comparisons</text>
+    <text x="326" y="184">• Random bid/ask side, filters</text>
+    <text x="326" y="218" font-weight="700" fill="#0284c7">WINNER: Branchless (CMOV)</text>
+    <text x="326" y="240" fill="#475569">Always ~1–2 cyc. Zero flushes!</text>
+    <text x="326" y="260" fill="#475569">Beats 15-cyc mispredict by 5×.</text>
+    <text x="326" y="290" font-family="Consolas, monospace" font-size="11.5" fill="#b45309">Ternary `cond ? a : b` → cmov</text>
+  </g>
+
+  <!-- Card 3 -->
+  <rect x="592" y="84" width="260" height="228" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2" filter="url(#sketch)"/>
+  <rect x="592" y="84" width="260" height="34" rx="10" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <text x="722" y="106" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">EXPENSIVE / UNSAFE ARM</text>
+  <g font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#1e293b">
+    <text x="608" y="144" font-weight="700" fill="#b91c1c">Examples:</text>
+    <text x="608" y="164">• `if (p != NULL) x = *p;`</text>
+    <text x="608" y="184">• Rare division / cold syscall</text>
+    <text x="608" y="218" font-weight="700" fill="#dc2626">NEVER MAKE BRANCHLESS</text>
+    <text x="608" y="240" fill="#475569">Eagerly reading `*p` (or `cmov`</text>
+    <text x="608" y="260" fill="#475569">from memory) faults on NULL!</text>
+    <text x="608" y="290" font-family="Consolas, monospace" font-size="11.5" fill="#b45309">Keep the branch!</text>
+  </g>
+</svg>

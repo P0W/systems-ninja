@@ -1,0 +1,319 @@
+/* ------------------------------------------------------------------------
+ * Systems Ninja — custom mdBook stylesheet
+ *
+ * - Always wraps code lines (no horizontal scroll on web or print)
+ * - Clean, high-contrast cards for BitLemon-style inline SVG diagrams
+ * - Print-ready A4 layout (@media print) matching Concurrency Ninja
+ * ------------------------------------------------------------------------ */
+
+/* ---------- Always wrap code (no horizontal scroll anywhere) ----------- */
+pre code,
+pre.hljs {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  font-size: 0.88em;
+  line-height: 1.45;
+}
+
+pre {
+  overflow-x: hidden;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Tables: never overflow horizontally ------------------------ */
+table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* ---------- Sketchy Whiteboard Visual Diagram Cards -------------------- */
+.diagram-card {
+  margin: 1.4rem auto;
+  padding: 0.75rem;
+  background: #fffdf7;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10);
+}
+
+.diagram-card img,
+.diagram-card svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 8px;
+}
+
+.diagram-caption {
+  margin-top: 0.55rem;
+  font-size: 0.88em;
+  color: #475569;
+  font-style: italic;
+}
+
+/* ---------- Book cover centering on web -------------------------------- */
+.book-cover,
+p:has(> img[alt="Systems Ninja cover"]) {
+  text-align: center;
+  margin: 0.5rem auto 2rem auto;
+}
+
+.book-cover img,
+img[alt="Systems Ninja cover"] {
+  display: block;
+  max-width: 420px;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* ------------------------------------------------------------------------
+ * Professional Technical Book Print Stylesheet (@media print)
+ * ------------------------------------------------------------------------ */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 14mm 16mm 14mm;
+    @top-left {
+      content: "SYSTEMS NINJA";
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 7.5pt;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #64748b;
+    }
+    @top-center { content: ""; }
+    @top-right {
+      content: "SILICON TO WIRE — FIELD MANUAL";
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 7.5pt;
+      font-style: italic;
+      color: #64748b;
+    }
+    @bottom-left { content: ""; }
+    @bottom-center {
+      content: "—  " counter(page) "  —";
+      font-family: Georgia, "Charter", "Cambria", "Times New Roman", serif;
+      font-size: 8.5pt;
+      color: #334155;
+    }
+    @bottom-right { content: ""; }
+  }
+
+  @page :first {
+    @top-left { content: ""; }
+    @top-center { content: ""; }
+    @top-right { content: ""; }
+    @bottom-left { content: ""; }
+    @bottom-center { content: ""; }
+    @bottom-right { content: ""; }
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  :root, html, body, .light, .rust, .coal, .navy, .ayu {
+    --bg: #ffffff !important;
+    --fg: #111827 !important;
+    --quote-bg: #f8fafc !important;
+    --quote-border: #334155 !important;
+    --table-border-color: #cbd5e1 !important;
+    --table-header-bg: #f1f5f9 !important;
+    --table-alternate-bg: #f8fafc !important;
+    --links: #0f172a !important;
+    --inline-code-color: #1e293b !important;
+    color-scheme: light !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  body {
+    font-family: Georgia, "Charter", "Cambria", "Times New Roman", serif !important;
+    font-size: 9.5pt !important;
+    line-height: 1.44 !important;
+    color: #111827 !important;
+    background: #ffffff !important;
+  }
+
+  #sidebar, #menu-bar, #menu-bar-hover-placeholder, #search-wrapper,
+  .nav-chapters, .mobile-nav-chapters {
+    display: none !important;
+  }
+
+  #body-container, .page, .page-wrapper, #page-wrapper, .content, #content, .content main {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+    color: #0f172a !important;
+    page-break-after: avoid !important;
+    break-after: avoid-page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    line-height: 1.25 !important;
+  }
+
+  h1 {
+    font-size: 16pt !important;
+    font-weight: 700 !important;
+    margin-top: 0.2em !important;
+    margin-bottom: 0.5em !important;
+    padding-bottom: 4pt !important;
+    border-bottom: 1.2pt solid #0f172a !important;
+  }
+
+  h2 {
+    font-size: 12.2pt !important;
+    font-weight: 700 !important;
+    margin-top: 1.15em !important;
+    margin-bottom: 0.35em !important;
+    padding-bottom: 2pt !important;
+    border-bottom: 0.5pt solid #cbd5e1 !important;
+  }
+
+  h3 {
+    font-size: 10.4pt !important;
+    font-weight: 600 !important;
+    margin-top: 0.9em !important;
+    margin-bottom: 0.25em !important;
+  }
+
+  p, ul, ol {
+    margin-top: 0.35em !important;
+    margin-bottom: 0.45em !important;
+    line-height: 1.44 !important;
+    orphans: 3;
+    widows: 3;
+  }
+
+  hr, pre > .buttons, .fa, a.header::before {
+    display: none !important;
+  }
+
+  pre {
+    background: #f8fafc !important;
+    border: 0.5pt solid #cbd5e1 !important;
+    border-radius: 3pt !important;
+    padding: 5pt 7pt !important;
+    margin: 5pt 0 !important;
+    overflow-x: hidden !important;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+  }
+
+  pre code, pre.hljs {
+    font-family: "Cascadia Mono", "Consolas", "JetBrains Mono", "SFMono-Regular", "Menlo", monospace !important;
+    font-size: 7.8pt !important;
+    line-height: 1.32 !important;
+    background: transparent !important;
+    color: #0f172a !important;
+    padding: 0 !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+  }
+
+  :not(pre) > code {
+    font-family: "Cascadia Mono", "Consolas", monospace !important;
+    font-size: 8.4pt !important;
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    padding: 0.5pt 3pt !important;
+    border: 0.4pt solid #e2e8f0 !important;
+    border-radius: 2pt !important;
+  }
+
+  blockquote {
+    background: #f8fafc !important;
+    color: #1e293b !important;
+    border: none !important;
+    border-left: 2.5pt solid #334155 !important;
+    margin: 6pt 0 !important;
+    padding: 4pt 9pt !important;
+    font-size: 9pt !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .diagram-card {
+    background: #ffffff !important;
+    border: 0.75pt solid #cbd5e1 !important;
+    box-shadow: none !important;
+    padding: 6pt !important;
+    margin: 8pt 0 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .diagram-caption {
+    color: #475569 !important;
+    font-size: 8pt !important;
+  }
+
+  table {
+    display: table !important;
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+    font-size: 8.2pt !important;
+    line-height: 1.3 !important;
+    margin: 6pt 0 !important;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  table thead { background: #e2e8f0 !important; }
+  table th, table td {
+    padding: 3.5pt 6pt !important;
+    border: 0.5pt solid #cbd5e1 !important;
+    text-align: left !important;
+    color: #0f172a !important;
+  }
+
+  .book-cover, p:has(> img[alt="Systems Ninja cover"]) {
+    display: block !important;
+    text-align: center !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .book-cover img, img[alt="Systems Ninja cover"] {
+    max-height: 256mm !important;
+    max-width: 100% !important;
+    width: auto !important;
+    height: auto !important;
+    display: block !important;
+    margin: 0 auto !important;
+    border-radius: 4pt !important;
+    box-shadow: none !important;
+  }
+
+  img:not([alt="Systems Ninja cover"]) {
+    max-height: 120mm !important;
+    width: auto !important;
+  }
+}

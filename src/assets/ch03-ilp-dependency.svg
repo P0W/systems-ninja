@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 360" width="880" height="360">
+  <defs>
+    <filter id="sketch" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="5" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.0" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#cbd5e1" opacity="0.65"/>
+    </pattern>
+  </defs>
+  <rect width="880" height="360" rx="14" fill="#fffdf7"/>
+  <rect width="880" height="360" rx="14" fill="url(#dots)"/>
+  <rect x="7" y="7" width="866" height="346" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
+  <text x="28" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" font-weight="800" fill="#0f172a">DATA DEPENDENCY CHAINS: WHY 1 ACCUMULATOR IS 4× SLOWER THAN 4</text>
+  <text x="28" y="60" font-family="Consolas, monospace" font-size="13" fill="#475569">Latency vs Throughput: an FP add takes ~4 cycles to finish, but the CPU can START 1–2 every single cycle!</text>
+
+  <!-- Left: Dependent Chain -->
+  <rect x="28" y="82" width="400" height="250" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2" filter="url(#sketch)"/>
+  <rect x="28" y="82" width="400" height="30" rx="10" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <text x="228" y="102" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">1 ACCUMULATOR (SERIAL DEPENDENCY CHAIN)</text>
+  <text x="46" y="132" font-family="Consolas, monospace" font-size="12.5" fill="#b91c1c">sum += a[i];  // must wait 4 cycles per step!</text>
+
+  <g font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">
+    <rect x="46"  y="150" width="82" height="28" rx="4" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="87"  y="168" fill="#0f172a">i=0 (4 cyc)</text>
+    <rect x="136" y="186" width="82" height="28" rx="4" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="177" y="204" fill="#0f172a">i=1 (4 cyc)</text>
+    <rect x="226" y="222" width="82" height="28" rx="4" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="267" y="240" fill="#0f172a">i=2 (4 cyc)</text>
+    <rect x="316" y="258" width="82" height="28" rx="4" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="357" y="276" fill="#0f172a">i=3 (4 cyc)</text>
+  </g>
+  <text x="228" y="314" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#dc2626" text-anchor="middle">4 elements = 16 cycles (~87.5% of FP capacity idle!)</text>
+
+  <!-- Right: 4 Independent Accumulators -->
+  <rect x="452" y="82" width="400" height="250" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2" filter="url(#sketch)"/>
+  <rect x="452" y="82" width="400" height="30" rx="10" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
+  <text x="652" y="102" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">4 ACCUMULATORS (INSTRUCTION-LEVEL PARALLELISM)</text>
+  <text x="470" y="132" font-family="Consolas, monospace" font-size="12.5" fill="#166534">s0+=a[i]; s1+=a[i+1]; s2+=a[i+2]; s3+=a[i+3];</text>
+
+  <g font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">
+    <rect x="470" y="150" width="130" height="28" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="535" y="168" fill="#fffdf7">s0 += a[i]   (4 cyc)</text>
+    <rect x="488" y="186" width="130" height="28" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="553" y="204" fill="#fffdf7">s1 += a[i+1] (4 cyc)</text>
+    <rect x="506" y="222" width="130" height="28" rx="4" fill="#e9d5ff" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="571" y="240" fill="#0f172a">s2 += a[i+2] (4 cyc)</text>
+    <rect x="524" y="258" width="130" height="28" rx="4" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="589" y="276" fill="#fffdf7">s3 += a[i+3] (4 cyc)</text>
+  </g>
+  <text x="745" y="218" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#15803d" text-anchor="middle">ALL 4 IN FLIGHT</text>
+  <text x="745" y="238" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12" fill="#334155" text-anchor="middle">AT ONCE!</text>
+  <text x="652" y="314" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#15803d" text-anchor="middle">4 elements = ~4–5 cycles (use 8 chains to saturate 2 ports!)</text>
+</svg>
