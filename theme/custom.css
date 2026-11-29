@@ -1,46 +1,342 @@
 /* ------------------------------------------------------------------------
- * Systems Ninja — custom mdBook stylesheet
+ * Systems Ninja — Algorithmica-inspired mdBook theme
  *
- * - Always wraps code lines (no horizontal scroll on web or print)
- * - Clean, high-contrast cards for BitLemon-style inline SVG diagrams
- * - Print-ready A4 layout (@media print) matching Concurrency Ninja
+ * Typography:
+ *   - Body: Crimson Pro (classic academic serif, justified)
+ *   - Headings & Title: EB Garamond (clean weight 400, centered H1)
+ *   - Sidebar & UI: Source Sans 3
+ *   - Code: Inconsolata
+ * Palettes:
+ *   - Light (default): #fff page, #f8f8f8 sidebar & code, #0645ad links
+ *   - Dark (coal/navy/ayu): #222 page, #333 sidebar & code, #80acd3 links
+ * Print:
+ *   - Print-ready A4 layout (@media print) with per-chapter running headers
  * ------------------------------------------------------------------------ */
 
-/* ---------- Always wrap code (no horizontal scroll anywhere) ----------- */
+@import url("https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400;1,600&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Inconsolata:wght@400;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap");
+
+/* ---------- Algorithmica Light Palette (default) ----------------------- */
+:root,
+html.light,
+html.rust {
+  --bg: #ffffff;
+  --fg: #111111;
+  --sidebar-bg: #f8f8f8;
+  --sidebar-fg: #111111;
+  --sidebar-non-existant: #777777;
+  --sidebar-active: #0645ad;
+  --sidebar-spacer: #eaecef;
+  --scrollbar: #bbbbbb;
+  --icons: #777777;
+  --icons-hover: #000000;
+  --links: #0645ad;
+  --inline-code-color: #111111;
+  --theme-popup-bg: #ffffff;
+  --theme-popup-border: #dddddd;
+  --theme-hover: #f0f0f0;
+  --quote-bg: transparent;
+  --quote-border: #eeeeee;
+  --table-border-color: #eaecef;
+  --table-header-bg: #f8f8f8;
+  --table-alternate-bg: #fcfcfc;
+  --searchbar-border-color: #dddddd;
+  --searchbar-bg: #f8f8f8;
+  --searchbar-fg: #000000;
+  --searchbar-shadow-color: rgba(0, 0, 0, 0.08);
+  --searchresults-header-fg: #666666;
+  --searchresults-border-color: #eaecef;
+  --searchresults-li-bg: #f8f8f8;
+  --search-mark-bg: #fff3b0;
+
+  --sn-code-bg: #f8f8f8;
+  --sn-code-border: #dddddd;
+  --sn-heading-fg: #111111;
+  --sn-muted-fg: #666666;
+  --sn-link-hover: #0066ee;
+  --sn-divider: #eaecef;
+}
+
+/* ---------- Algorithmica Dark Palette (coal / navy / ayu) -------------- */
+html.coal,
+html.navy,
+html.ayu {
+  --bg: #222222;
+  --fg: #dddddd;
+  --sidebar-bg: #333333;
+  --sidebar-fg: #dddddd;
+  --sidebar-non-existant: #999999;
+  --sidebar-active: #80acd3;
+  --sidebar-spacer: #444444;
+  --scrollbar: #444444;
+  --icons: #999999;
+  --icons-hover: #efefef;
+  --links: #80acd3;
+  --inline-code-color: #efefef;
+  --theme-popup-bg: #2c2c2c;
+  --theme-popup-border: #444444;
+  --theme-hover: #3c3c3c;
+  --quote-bg: transparent;
+  --quote-border: #444444;
+  --table-border-color: #393939;
+  --table-header-bg: #2c2c2c;
+  --table-alternate-bg: #282828;
+  --searchbar-border-color: #444444;
+  --searchbar-bg: #333333;
+  --searchbar-fg: #dddddd;
+  --searchbar-shadow-color: rgba(0, 0, 0, 0.35);
+  --searchresults-header-fg: #b3b3b3;
+  --searchresults-border-color: #393939;
+  --searchresults-li-bg: #2c2c2c;
+  --search-mark-bg: #5490c5;
+
+  --sn-code-bg: #333333;
+  --sn-code-border: #444444;
+  --sn-heading-fg: #efefef;
+  --sn-muted-fg: #b3b3b3;
+  --sn-link-hover: #5490c5;
+  --sn-divider: #393939;
+}
+
+/* ---------- Global Typography & Layout (Algorithmica style) ------------ */
+html {
+  font-size: 62.5%;
+}
+
+body {
+  font-family: "Crimson Pro", Georgia, "Charter", "Times New Roman", serif;
+  background-color: var(--bg);
+  color: var(--fg);
+}
+
+.content {
+  font-size: 1.85rem;
+  line-height: 1.55;
+}
+
+.content main {
+  max-width: 850px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 6px 18px 48px 18px;
+}
+
+.content p {
+  text-align: justify;
+  margin: 0.7em 0;
+  line-height: 1.55;
+}
+
+.content ul,
+.content ol {
+  line-height: 1.55;
+}
+
+.content li {
+  margin: 0.25em 0;
+}
+
+/* ---------- Headings (EB Garamond, classic monograph look) ------------- */
+.content h1,
+.content h2,
+.content h3,
+.content h4,
+.content h5,
+.content h6 {
+  font-family: "EB Garamond", Georgia, "Garamond", serif;
+  color: var(--sn-heading-fg);
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.content h1 {
+  font-size: 2.5em;
+  text-align: center;
+  margin-top: 0.25em;
+  margin-bottom: 0.75em;
+  border-bottom: none;
+}
+
+.content h2 {
+  font-size: 1.75em;
+  margin-top: 1.4em;
+  margin-bottom: 0.45em;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--sn-divider);
+}
+
+.content h3 {
+  font-size: 1.45em;
+  margin-top: 1.15em;
+  margin-bottom: 0.35em;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--sn-divider);
+}
+
+.content h4 {
+  font-size: 1.2em;
+  font-weight: 600;
+  margin-top: 1em;
+}
+
+.content a {
+  color: var(--links);
+  text-decoration: none;
+}
+
+.content a:hover {
+  color: var(--sn-link-hover);
+  text-decoration: underline;
+}
+
+.content h1 a.header,
+.content h2 a.header,
+.content h3 a.header,
+.content h4 a.header {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ---------- Top Menu Bar (clean sticky Garamond title) ----------------- */
+#mdbook-menu-bar,
+.menu-bar {
+  background-color: var(--bg);
+  border-bottom: 1px solid var(--sn-divider);
+}
+
+.menu-title {
+  font-family: "EB Garamond", Georgia, serif;
+  font-weight: 400;
+  font-size: 2.2rem;
+  color: var(--sn-heading-fg);
+}
+
+/* ---------- Sidebar (Source Sans 3, #f8f8f8 light / #333 dark) --------- */
+#mdbook-sidebar,
+.sidebar {
+  font-family: "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--sidebar-bg);
+  color: var(--sidebar-fg);
+  border-right: 1px solid var(--sn-divider);
+  font-size: 1.45rem;
+}
+
+.chapter li.part-title {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 1.55rem;
+  font-weight: 600;
+  color: var(--sn-muted-fg);
+  margin-top: 16px;
+  margin-bottom: 6px;
+  letter-spacing: 0.01em;
+}
+
+.chapter li.chapter-item a {
+  color: var(--sidebar-fg);
+  padding: 3px 0;
+}
+
+.chapter li.chapter-item a:hover {
+  color: var(--sn-link-hover);
+}
+
+.chapter li.chapter-item a.active {
+  color: var(--sidebar-active);
+  font-weight: 600;
+}
+
+.chapter li.chapter-item strong[aria-hidden="true"] {
+  font-weight: 700;
+  margin-right: 2px;
+}
+
+/* ---------- Blockquotes (Algorithmica clean left rule) ----------------- */
+.content blockquote {
+  color: var(--sn-muted-fg);
+  background: transparent;
+  margin: 1em 0;
+  padding: 0.15em 0 0.15em 1.1em;
+  border: none;
+  border-left: 0.25em solid var(--quote-border);
+}
+
+.content blockquote p {
+  text-align: left;
+}
+
+/* ---------- Code Blocks & Inline Code (Inconsolata, crisp 1px box) ----- */
+pre code,
+pre.hljs,
+code {
+  font-family: "Inconsolata", "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+}
+
+:not(pre) > code {
+  border: 1px solid var(--sn-code-border);
+  background-color: var(--sn-code-bg);
+  color: var(--inline-code-color);
+  border-radius: 3px;
+  padding: 1px 4px;
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  background-color: var(--sn-code-bg);
+  border: 1px solid var(--sn-code-border);
+  border-radius: 3px;
+  padding: 10px 12px;
+  overflow-x: hidden;
+  text-align: left;
+}
+
 pre code,
 pre.hljs {
   white-space: pre-wrap;
   word-break: break-word;
   overflow-wrap: anywhere;
   tab-size: 2;
-  font-size: 0.88em;
-  line-height: 1.45;
+  font-size: 0.86em;
+  line-height: 1.42;
+  background: transparent !important;
+  padding: 0;
 }
 
-pre {
-  overflow-x: hidden;
-}
-
-code {
-  overflow-wrap: anywhere;
-}
-
-/* ---------- Tables: never overflow horizontally ------------------------ */
+/* ---------- Tables (clean academic rules, never overflow) -------------- */
 table {
   display: block;
   overflow-x: auto;
   max-width: 100%;
+  margin: 1.2em auto;
+  border-collapse: collapse;
+  font-family: "Source Sans 3", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.88em;
+}
+
+table thead {
+  background: var(--table-header-bg);
+}
+
+table th,
+table td {
+  padding: 6px 10px;
+  border: 1px solid var(--table-border-color);
+}
+
+hr {
+  border: none;
+  border-bottom: 1px solid var(--sn-divider);
+  margin: 20px 0;
 }
 
 /* ---------- Sketchy Whiteboard Visual Diagram Cards -------------------- */
 .diagram-card {
-  margin: 1.4rem auto;
-  padding: 0.75rem;
+  margin: 1.5rem auto;
+  padding: 0.8rem;
   background: #fffdf7;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 12px;
+  border: 1px solid var(--sn-code-border);
+  border-radius: 6px;
   text-align: center;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
 }
 
 .diagram-card img,
@@ -49,14 +345,16 @@ table {
   max-width: 100%;
   height: auto;
   margin: 0 auto;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .diagram-caption {
   margin-top: 0.55rem;
-  font-size: 0.88em;
-  color: #475569;
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 0.84em;
+  color: #555555;
   font-style: italic;
+  text-align: center;
 }
 
 /* ---------- Web running chapter header & page number footer ------------ */
@@ -65,15 +363,17 @@ table {
   justify-content: space-between;
   align-items: baseline;
   gap: 1rem;
-  padding: 0 0 0.55rem 0;
-  margin-bottom: 1.25rem;
-  border-bottom: 1px solid var(--table-border-color);
-  font-size: 0.78rem;
-  opacity: 0.78;
+  padding: 0 0 0.5rem 0;
+  margin-bottom: 1.2rem;
+  border-bottom: 1px solid var(--sn-divider);
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 1.25rem;
+  color: var(--sn-muted-fg);
 }
 
 .sn-page-header-book {
-  font-weight: 700;
+  font-family: "EB Garamond", Georgia, serif;
+  font-weight: 600;
   letter-spacing: 0.08em;
   white-space: nowrap;
 }
@@ -89,10 +389,11 @@ table {
   align-items: baseline;
   gap: 1rem;
   margin-top: 2.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--table-border-color);
-  font-size: 0.82rem;
-  opacity: 0.78;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--sn-divider);
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 1.3rem;
+  color: var(--sn-muted-fg);
 }
 
 .sn-page-footer-chapter {

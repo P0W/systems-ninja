@@ -10,8 +10,8 @@ build-dir = "book"
 create-missing = false
 
 [output.html]
-default-theme = "navy"
-preferred-dark-theme = "navy"
+default-theme = "light"
+preferred-dark-theme = "coal"
 git-repository-url = "https://github.com/P0W/systems-ninja"
 edit-url-template = "https://github.com/P0W/systems-ninja/edit/main/{path}"
 site-url = "/systems-ninja/"
