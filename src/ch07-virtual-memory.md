@@ -5,7 +5,7 @@
 
 ## The 3 AM Crime Scene
 
-Your C service allocates a **2 GB** lookup table at startup with `malloc()`, populates it in 200 ms, and opens for business.
+Your C service `malloc()`s a **2 GB** lookup table at startup, admires how suspiciously instant that was, and opens for business, filling in entries lazily as live requests arrive.
 * Average lookup latency: a crisp **120 nanoseconds**.
 * Then, every few seconds, a lone lookup randomly explodes to **18 microseconds**—and right after startup, the very first wave of live requests gets slapped with **40-microsecond** spikes across the board.
 * Best of all: some unrelated background thread calls `free()` on a temporary 64 MB buffer, and **all 15 other worker threads freeze in unison for 12 microseconds**, even though they share exactly zero locks!
@@ -13,7 +13,7 @@ Your C service allocates a **2 GB** lookup table at startup with `malloc()`, pop
 Not a single line of your C code changed. You just got mugged in broad daylight by **virtual memory**: demand-paging faults, TLB misses, and cross-core TLB shootdowns.
 
 > **The Street Analogy:**
-> Your OS hands every process a glossy real-estate brochure: *"Congratulations! You own an entire 256-terabyte private mansion, starting at Room #0!"*
+> Your OS hands every process a glossy real-estate brochure: *"Congratulations! You own an entire 128-terabyte private mansion, starting at Room #0!"*
 >
 > In reality, you're staying in a shady motel. Your "contiguous" rooms are scattered across 12 different buildings, half of them aren't even drywalled until you jiggle the doorknob (**demand paging**), and the front desk (**the MMU**) has to dig through a 4-binder filing cabinet (**page tables**) just to figure out where Room #4097 actually is—unless the receptionist scribbled it on a tiny sticky note (**the TLB**).
 
@@ -44,14 +44,14 @@ And because every 4 KB physical frame starts on a 4,096-byte boundary, the botto
 
 <div class="diagram-card">
   <img src="assets/ch07-pte-anatomy.svg" alt="Bit-level anatomy of a 64-bit x86-64 Page Table Entry showing NX, PFN, G, PS/PAT, D, A, PCD, PWT, U/S, R/W, and P bits">
-  <div class="diagram-caption">Every 64-bit PTE packs the real 4 KB physical frame address (bits 51..12) alongside the exact hardware switches that power demand paging (P), fork() Copy-on-Write (R/W), Huge Pages (PS), LRU eviction (A/D), uncached NIC MMIO (PCD), and W^X security (NX).</div>
+  <div class="diagram-caption">Every 64-bit PTE packs the real 4 KB physical frame address (bits 51..12) alongside the exact hardware switches that power demand paging (P), fork() Copy-on-Write (R/W), Huge Pages (PS), LRU eviction (A/D), uncached NIC MMIO (PAT/PCD/PWT), and W^X security (NX).</div>
 </div>
 
 Look how many "mysterious" OS features are literally just **one bit** in an 8-byte 4 KB leaf PTE:
 * **`P` (Bit 0 — Present):** `1` means the hardware mapping is valid. `0` means *"lol, I lied—go trap into Linux (`#PF`)!"* Even better: when `P=0`, hardware ignores bits `63..1`, so Linux quietly stuffs the **swap-slot offset** right inside the empty PTE.
 * **`R/W` (Bit 1 — Read/Write):** `0` = read-only, `1` = writable. Remember `fork()` Copy-on-Write (Chapter 9)? Linux doesn't copy your 10 GB heap—it flips `R/W = 0` on both parent and child PTEs, and waits for your first write to blow up with a `#PF` so it can copy that 4 KB page on demand.
 * **`U/S` (Bit 2 — User/Supervisor):** `1` = Ring 3 user space allowed; `0` = Ring 0 kernel only. Dereference a kernel pointer from C and the MMU checks this single bit before handing you a fresh `SIGSEGV`.
-* **`PAT` / `PCD` / `PWT` (Bits 7, 4, 3 — Memory Caching Type):** Together, `PAT:PCD:PWT` select the memory caching policy (`PCD` disables caching; `PWT` selects write-through). Marking a page uncacheable (`UC`) is essential when `mmap()`-ing PCIe / NIC **MMIO registers** (Chapter 15)—caching a hardware doorbell register would be comedy gold.
+* **`PAT` / `PCD` / `PWT` (Bits 7, 4, 3 — Memory Caching Type):** Together, `PAT:PCD:PWT` form a 3-bit index into the CPU's caching-policy menu (the `PAT` register: write-back, write-combining, uncacheable…). Marking a page uncacheable (`UC`) is essential when `mmap()`-ing PCIe / NIC **MMIO registers** (Chapter 15)—caching a hardware doorbell register would be comedy gold.
 * **`A` & `D` (Bits 5 & 6 — Accessed & Dirty):** Flipped automatically by **CPU hardware** on read/write! `A=1` tells Linux's LRU scanner *"this page is hot"*; `D=1` records that the page was written (so Linux knows whether it must be written back to disk/swap before eviction).
 * **`PS` (Bit 7 on PD/PDPT entries — Page Size):** On a Page Directory (`PD`) or `PDPT` entry (never `PML4`, where bit 7 is reserved), setting `PS=1` tells the MMU *"shortcut! Stop walking—this is a 2 MB (21-bit offset) or 1 GB (30-bit offset) huge page"* (and `PAT` moves to bit 12).
 * **`G` (Bit 8 — Global):** When `CR4.PGE` is enabled, *"don't evict this TLB entry on `CR3` switch"* (used for shared kernel mappings—though KPTI clears `G` on most kernel pages for Meltdown isolation).
@@ -89,7 +89,7 @@ How do battle-scarred systems engineers exterminate both page faults *and* TLB m
 </div>
 
 > **The Transparent Huge Pages (THP) Trap:**
-> Linux's `/sys/kernel/mm/transparent_hugepage/enabled = always` sounds like the ultimate free lunch: *"Huge pages with zero code changes!"* In production, once RAM fragments, the kernel freezes your allocation right on the hot path to run **synchronous memory compaction** (frantically defragmenting 512 contiguous 4 KB frames on the spot), gifting you **10–100+ ms latency spikes** while `khugepaged` quietly sets a CPU core on fire scanning memory in the background. For low-latency C services, set THP to `madvise` or `never`, and use explicit pre-reserved `MAP_HUGETLB`.
+> Linux's `/sys/kernel/mm/transparent_hugepage/enabled = always` sounds like the ultimate free lunch: *"Huge pages with zero code changes!"* In production, once RAM fragments, the kernel freezes your allocation right on the hot path (how eagerly depends on its sidekick knob, `defrag`) to run **synchronous memory compaction** (frantically defragmenting 512 contiguous 4 KB frames on the spot), gifting you **10–100+ ms latency spikes** while `khugepaged` quietly sets a CPU core on fire scanning memory in the background. For low-latency C services, set THP to `madvise` or `never`, and use explicit pre-reserved `MAP_HUGETLB`.
 
 ---
 
@@ -100,6 +100,7 @@ How do battle-scarred systems engineers exterminate both page faults *and* TLB m
 #include <stdint.h>
 #include <stdio.h>
 #include <sys/mman.h>
+#include <linux/mman.h> // MAP_HUGE_2MB — glibc didn't feel like mentioning it
 #include <unistd.h>
 
 #define ARENA_SZ (64ULL * 1024 * 1024) // 64 MB
@@ -114,10 +115,13 @@ uint8_t *alloc_broken(void) {
 // fixed — lock RAM, request explicit 2 MB huge pages (fallback to 4 KB),
 // and pre-fault every page at startup so the hot path takes 0 faults!
 uint8_t *alloc_fixed(void) {
-    if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0) perror("mlockall"); // needs CAP_IPC_LOCK / RLIMIT_MEMLOCK
+    if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0) { // needs CAP_IPC_LOCK / RLIMIT_MEMLOCK
+        perror("mlockall"); return NULL;           // die at startup, not at market open
+    }
     int flags = MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB | MAP_HUGE_2MB | MAP_POPULATE;
     uint8_t *p = mmap(NULL, ARENA_SZ, PROT_READ | PROT_WRITE, flags, -1, 0);
-    if (p == MAP_FAILED) { // fallback if vm.nr_hugepages == 0
+    if (p == MAP_FAILED) { // no huge pages reserved? Fall back, but be loud about it
+        fputs("arena: no huge pages, limping along on 4 KB\n", stderr);
         p = mmap(NULL, ARENA_SZ, PROT_READ | PROT_WRITE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_POPULATE, -1, 0);
         if (p == MAP_FAILED) return NULL;
@@ -129,8 +133,8 @@ uint8_t *alloc_fixed(void) {
 ```
 
 > **Verify with `perf`:**
-> `perf stat -e dTLB-loads,dTLB-load-misses,minor-faults,major-faults ./app`
-> Pit a random 64 MB walk on `alloc_broken()` against `alloc_fixed()` (after `sudo sysctl -w vm.nr_hugepages=64`). Watch `minor-faults` flatline to **0** during the hot loop and `dTLB-load-misses` collapse by **>95%**.
+> `perf stat -e dTLB-loads,dTLB-load-misses,minor-faults,major-faults -p $(pidof app) -- sleep 10` (attach before warmup to see the lazy arena's fault bill; attach after to compare pure TLB misses)
+> Pit a random 64 MB walk on `alloc_broken()` against `alloc_fixed()` (after `sudo sysctl -w vm.nr_hugepages=64`). The lazy arena pays its `minor-faults` on first touch, mid-request; the fixed one paid at startup and shows **0**. Once both are warm, `dTLB-load-misses` should collapse—*if* you really got huge pages. Check `/proc/<pid>/smaps` for `KernelPageSize: 2048 kB` before awarding yourself a huge-page victory on 4 KB pages.
 
 ---
 

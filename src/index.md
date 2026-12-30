@@ -7,6 +7,8 @@
 # Book Map & Index
 
 > One unforgettable mental model per chapter. Visuals first, jargon last, hardware truth always.
+>
+> **Read it online:** [p0w.github.io/systems-ninja](https://p0w.github.io/systems-ninja/) · **Take it offline:** [PDF](https://p0w.github.io/systems-ninja/downloads/Systems-Ninja.pdf)
 
 ## How to Use This Index
 

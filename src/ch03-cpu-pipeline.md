@@ -97,7 +97,7 @@ static void log_bad_packet_good(int err, uint64_t seq) { /* heavy formatting... 
 ```
 
 ### Reading `-O3` Assembly Without Tears (2 Things to Check on `godbolt.org`)
-1. **Did the compiler hoist loop-invariant loads?** If you spot a redundant `mov` from memory inside a tight loop, the compiler is terrified of pointer aliasing—hand it `restrict`.
+1. **Did the compiler hoist loop-invariant loads?** If you spot a redundant `mov` from memory inside a tight loop, the compiler is terrified of pointer aliasing—hand it `restrict` (only if the pointers *truly* never overlap; lying here is UB).
 2. **Are there unexpected `call` instructions?** A stray `call` inside a hot loop means inlining failed and the CPU is now busy spilling caller-saved registers to the stack like it's 1995.
 
 ### PGO, LTO & BOLT (With One Huge HFT Warning!)
@@ -112,4 +112,4 @@ Compiling with consistent LTO (`-flto`) + Profile-Guided Optimization (`-fprofil
 * Modern CPUs execute **out of order** (via register renaming + scheduler) and commit **in order** (via the ROB).
 * **Latency ≠ Throughput:** break long dependency chains with multiple accumulators (`latency × throughput` chains) so all execution ports actually earn their keep.
 * Keep **L1-I / µop cache** dense: exile cold error handlers with `__attribute__((cold, noinline))` and wield **PGO + LTO / BOLT** without letting it demote your order-send path.
-* Run `perf stat --topdown` (on supported Intel PMUs) or `perf stat -M PipelineL1` (on AMD Zen) to split cycles into the 4 top-down buckets: **Retiring**, **Bad Speculation**, **Front-End Bound**, and **Back-End Bound**.
+* Run `perf stat --topdown` (on supported Intel PMUs) or `perf stat -M PipelineL1` (on AMD Zen) to split pipeline slots (not cycles!) into the 4 top-down buckets: **Retiring**, **Bad Speculation**, **Front-End Bound**, and **Back-End Bound**.

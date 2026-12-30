@@ -96,5 +96,5 @@
   <g filter="url(#sketch)">
     <rect x="30" y="388" width="820" height="40" rx="6" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.8"/>
   </g>
-  <text x="44" y="413" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">Tip: On 256 GB RAM servers, 10% dirty_background_ratio = 25 GB of sudden writeback! Tune vm.dirty_background_bytes instead.</text>
+  <text x="44" y="413" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.0" font-weight="700" fill="#713f12">Tip: On 256 GB RAM servers, 10% dirty_background_ratio lets ~25 GB pile up first! Tune vm.dirty_background_bytes instead.</text>
 </svg>

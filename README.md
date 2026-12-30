@@ -2,6 +2,10 @@
 
 > From Silicon to Fiber Cable — a visual, sarcastic, hardware-truth field manual for modern CPUs, Linux internals, OS mechanics, and low-latency networking. Pure C11/POSIX. Zero hand-waving.
 
+[![Read online](https://img.shields.io/badge/read-online-2E75B6?style=flat-square)](https://p0w.github.io/systems-ninja/)
+[![PDF](https://img.shields.io/badge/download-PDF-C96442?style=flat-square)](src/downloads/Systems-Ninja.pdf)
+[![Made with mdBook](https://img.shields.io/badge/made%20with-mdBook-orange?style=flat-square)](https://rust-lang.github.io/mdBook/)
+
 <p align="center">
   <img src="src/assets/cover.svg" alt="Systems Ninja cover" width="320">
 </p>
@@ -25,8 +29,20 @@ Each chapter follows the same five-beat rhythm:
 - **Part IV — Talking to the Outside World:** `futex` & shared-memory IPC, page cache & `fsync` lies, `epoll` & `io_uring`, kernel networking, kernel bypass
 - **Part V — The Forensics Lab:** Six 3 AM latency autopsies + laminated cheat sheet appendix
 
+## Read it
+
+- **Online:** [p0w.github.io/systems-ninja](https://p0w.github.io/systems-ninja/) - search, dark mode, deep links, copyable code
+- **PDF:** [Systems-Ninja.pdf](src/downloads/Systems-Ninja.pdf)
+
 ## Build locally
 
 ```bash
 mdbook serve --open
+```
+
+To refresh the PDF after editing, run `mdbook build`, then print `book/print.html` with headless Edge or Chrome:
+
+```bash
+msedge --headless=new --no-pdf-header-footer --generate-pdf-document-outline \
+  --print-to-pdf="<absolute path>/src/downloads/Systems-Ninja.pdf" "file:///<absolute path>/book/print.html"
 ```

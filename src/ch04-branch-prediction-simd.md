@@ -5,7 +5,7 @@
 
 ## The 3 AM Crime Scene
 
-You run the exact same `for` loop over an array of 100,000 integers:
+You run the exact same `for` loop over an array of 500,000 integers:
 `if (a[i] >= 128) sum += a[i];`
 
 On an **unsorted** array, it takes **1.4 milliseconds**.
@@ -47,6 +47,9 @@ Every engineer goes through a phase: they discover branchless code on Tuesday, f
 #include <stdint.h>
 
 // broken (on random 50/50 data) — unpredictable branch flushes pipeline every ~2 iterations
+// GCC/Clang often "fix" this behind your back with cmov/SIMD. To see the crime, build with GCC:
+//   -O2 -fno-if-conversion -fno-if-conversion2 -fno-tree-vectorize
+// and confirm there's a conditional jump (jb/jae) around the add before blaming perf.
 uint64_t sum_above_branchy(const uint32_t *a, size_t n, uint32_t thresh) {
     uint64_t sum = 0;
     for (size_t i = 0; i < n; ++i) {
@@ -55,9 +58,9 @@ uint64_t sum_above_branchy(const uint32_t *a, size_t n, uint32_t thresh) {
     return sum;
 }
 
-// fixed (on random 50/50 data, compiled at -O2) — guaranteed branchless bitmask!
+// fixed (on random 50/50 data, compiled at -O2) — branchless bitmask!
 // Note: ternary `(v >= thresh) ? v : 0` often compiles to `cmov`, but GCC/Clang
-// heuristics may still emit a branch (`jcc`)—always verify in godbolt.org!
+// heuristics may still emit a branch (`jcc`)—always verify the disassembly!
 uint64_t sum_above_branchless(const uint32_t *a, size_t n, uint32_t thresh) {
     uint64_t sum = 0;
     for (size_t i = 0; i < n; ++i) {
@@ -101,7 +104,7 @@ void calc_mid_prices(double *restrict mid,
 ```
 
 > **Two Real-World SIMD Gotchas (Learned the Hard Way):**
-> 1. **Forgetting `restrict`:** `restrict` is a **caller contract** swearing `mid`, `bid`, and `ask` don't overlap (lying about it is UB!). Without it, the compiler either emits runtime overlap checks or gives up on vectorization entirely. Also remember `-march=native` builds for *this* CPU only—copy that binary to an older box and watch it face-plant with `SIGILL`.
+> 1. **Forgetting `restrict`:** `restrict` is a **caller contract** swearing the `mid` you write never overlaps the `bid` and `ask` you read (lying about it is UB!). Without it, the compiler either emits runtime overlap checks or gives up on vectorization entirely. Also remember `-march=native` builds for *this* CPU only—copy that binary to an older box and watch it face-plant with `SIGILL`.
 > 2. **The AVX-512 Frequency Trap:** On older Intel Xeon chips (Skylake/Cascade Lake), heavy 256-bit FMA and 512-bit SIMD tripped lower turbo license bins—quietly throttling scalar code on the same core! Newer chips (Sapphire Rapids, AMD Zen 4/5) largely retired hard license-bin cliffs (Zen 4 double-pumps 512-bit), though power/thermal limits still apply. Always benchmark end-to-end with `perf` before celebrating.
 
 ---

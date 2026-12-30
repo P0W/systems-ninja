@@ -72,7 +72,7 @@
 
     <text x="552" y="239" font-weight="700" fill="#991b1b">CoW Page Fault</text>
     <text x="552" y="257">Alloc new frame</text>
-    <text x="552" y="274">Copy 4 KB (or 2MB!)</text>
+    <text x="552" y="274">Copy 4 KB (+ split!)</text>
 
     <text x="744" y="239" font-weight="700" fill="#166534">Remap Writable</text>
     <text x="744" y="257">Update PTE</text>

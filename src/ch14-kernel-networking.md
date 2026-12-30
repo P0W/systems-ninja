@@ -12,9 +12,9 @@ Two production alarms detonate on the same morning. Neither bothers to leave a s
 
 > **The Street Analogy:**
 > A packet arriving at a Linux server is like an **overnight FedEx parcel arriving at a Fortune 500 headquarters**:
-> 1. The delivery truck dumps it on the loading dock (**NIC DMA → RX Ring**).
+> 1. The guard at the gate reads the label, picks a loading dock (**RSS queue**), and the truck dumps it there (**NIC DMA → RX Ring**).
 > 2. The driver rings the buzzer (**MSI-X IRQ**).
-> 3. A mailroom clerk wheels out a batch cart (**NAPI poll loop**), staples every envelope inside a three-inch bureaucracy binder (**`sk_buff`**), and sorts it by floor (**RSS queue**).
+> 3. A mailroom clerk wheels out a batch cart (**NAPI poll loop**), and staples every envelope inside a three-inch bureaucracy binder (**`sk_buff`**).
 > 4. Security & Compliance x-ray it (**TCP/IP stack + Netfilter**) and toss it into your department's inbox (**socket receive buffer**).
 > 5. Finally, someone pages you to walk downstairs and photocopy it onto your desk (**`recv()`**).
 >
@@ -26,14 +26,14 @@ Two production alarms detonate on the same morning. Neither bothers to leave a s
 
 When photons hit your SFP+ transceiver, your `recv()` call is still **seven toll booths away**. The NIC DMAs the raw Ethernet frame over PCIe into a pre-allocated **RX Ring Buffer** in RAM, then rings an **MSI-X interrupt** (often intentionally delayed by *interrupt coalescing*, `ethtool -c`, because Linux assumes you care more about throughput than your P99.9).
 
-Linux refuses to process packets inside the hard IRQ—that would starve the rest of the box. Instead, the IRQ schedules `NET_RX_SOFTIRQ`, where **NAPI** polls the ring in batches (default `budget = 64`), wraps each frame in a hefty `struct sk_buff` metadata coat, steers it via **RSS** (Receive Side Scaling) to a CPU queue, marches it through the TCP/IP stack, and drops it onto the socket's `sk_receive_queue`. Only *then* does the kernel wake your sleeping thread and `copy_to_user()` the bytes across the Ring 0 / Ring 3 border wall.
+Linux refuses to process packets inside the hard IRQ—that would starve the rest of the box. Instead, the IRQ schedules `NET_RX_SOFTIRQ`, where **NAPI** polls the ring in batches (default `budget = 64`), wraps each frame in a hefty `struct sk_buff` metadata coat, marches it through the TCP/IP stack, and drops it onto the socket's `sk_receive_queue`. Only *then* does the kernel wake your sleeping thread and `copy_to_user()` the bytes across the Ring 0 / Ring 3 border wall.
 
 <div class="diagram-card">
-  <img src="assets/ch14-linux-rx-pipeline.svg" alt="Linux RX packet journey from NIC DMA through RX ring, MSI-X, NAPI, sk_buff, RSS, TCP/IP stack, and socket buffer to recv()">
+  <img src="assets/ch14-linux-rx-pipeline.svg" alt="Linux RX packet journey from NIC RSS and DMA through RX ring, MSI-X, NAPI, sk_buff, TCP/IP stack, and socket buffer to recv()">
   <div class="diagram-caption">Seven layers of polite kernel bureaucracy, each charging its own cache-miss toll. Pin the NIC IRQ/RSS queue to your app's core to stop cross-core cache ping-pong; turn on SO_BUSY_POLL to skip the scheduler wakeup entirely.</div>
 </div>
 
-**The quick kernel turbocharger: `SO_BUSY_POLL`.** Instead of putting your thread to sleep whenever `recv()` or `epoll_wait()` sees an empty socket buffer, `SO_BUSY_POLL` tells the kernel: *"Don't nap—spin inside the syscall for N microseconds (e.g., 50 µs) and poll the NAPI RX queue yourself."* You dodge the interrupt-wakeup + scheduler latency (saving ~3–10 µs of tail jitter) in exchange for happily roasting a CPU core while waiting.
+**The quick kernel turbocharger: `SO_BUSY_POLL`.** Instead of putting your thread to sleep whenever a blocking `recv()` sees an empty socket buffer, `SO_BUSY_POLL` tells the kernel: *"Don't nap—spin inside the syscall for N microseconds (e.g., 50 µs) and poll the NAPI RX queue yourself."* You dodge the interrupt-wakeup + scheduler latency (saving ~3–10 µs of tail jitter) in exchange for happily roasting a CPU core while waiting. (`epoll_wait()` doesn't get the memo from this socket option alone—set `net.core.busy_poll` too.)
 
 ---
 
@@ -59,7 +59,7 @@ Two numbers here belong tattooed on the back of every systems engineer's hand:
 Back in 1984—when people still worried about 1-byte Telnet packets clogging dial-up lines—two well-meaning RFCs were born:
 
 1. **Nagle's Algorithm (Sender, ON by default):** *"If you have an unacknowledged small packet (`< MSS`) in flight, hold any further small `write()`s hostage until either the ACK returns or you accumulate a full MSS (~1460 bytes)."*
-2. **TCP Delayed ACK (Receiver, ON by default):** *"Why rush to send a bare ACK? Sit on it for up to **40 ms** (`TCP_DELACK_MIN` on Linux) hoping the app sends a reply we can piggyback on, or a second segment shows up."*
+2. **TCP Delayed ACK (Receiver, ON by default):** *"Why rush to send a bare ACK? Sit on it for **40 ms** (`TCP_DELACK_MIN` on Linux), or up to **200 ms** if we're feeling lazy (`TCP_DELACK_MAX`), hoping the app sends a reply we can piggyback on, or a second segment shows up."*
 
 Combine these two museum pieces with the most innocent C pattern on earth—**`write(header); write(body); read(reply);`**—and you have engineered a masterpiece of distributed awkwardness:
 
@@ -75,7 +75,7 @@ Combine these two museum pieces with the most innocent C pattern on earth—**`w
 
 ## 14.4 Silent UDP Multicast Drops & Market-Data Realities
 
-Financial exchanges do not publish market data over TCP—one sluggish subscriber stalling an ACK would backpressure the entire trading floor. Instead, they firehose **UDP multicast** (`224.0.0.0/4`) over dedicated fiber. Your host joins a group via IGMP (`IP_ADD_MEMBERSHIP`), and the switch replicates frames to every subscriber.
+Major exchanges don't blast their fastest market data over TCP—that means one connection, one send queue, and one copy of every tick per subscriber, with somebody always last in line. Instead, they firehose **UDP multicast** (`224.0.0.0/4`) over dedicated fiber. Your host joins a group via IGMP (`IP_ADD_MEMBERSHIP`), and the switch replicates frames to every subscriber.
 
 Because UDP offers **zero flow control, zero retransmission, and zero sympathy**, a 2-millisecond microburst at market open (`09:30:00`) will overflow any undersized queue in the RX path—and Linux won't even dignify it with a `-1` from `recv()`. It just bumps an obscure counter and quietly incinerates your ticks:
 
@@ -88,7 +88,7 @@ Because UDP offers **zero flow control, zero retransmission, and zero sympathy**
 By default, `net.core.rmem_max` is a microscopic **~212 KB** (`212992` bytes). Ask Linux for a 32 MB receive buffer via `setsockopt(fd, SOL_SOCKET, SO_RCVBUF, ...)`, and **Linux grins, returns `0` (success!), and silently clamps you down to `rmem_max`** (doubling whatever it actually grants internally for `sk_buff` bookkeeping). Always raise `net.core.rmem_max` via `sysctl` **and** interrogate the kernel back with `getsockopt()`!
 
 > **Verify in 5 seconds:**
-> * `netstat -su` or `grep -A1 '^Udp:' /proc/net/snmp` → watch **`RcvbufErrors`** (your socket buffer just overflowed!).
+> * `netstat -su` or `grep -A1 '^Udp:' /proc/net/snmp` → watch **`RcvbufErrors`** (somebody's socket buffer just overflowed! These counters cover every UDP socket in the netns; `ss -uanm` shows the per-socket `d` drop count).
 > * `ethtool -S eth0 | grep -iE 'miss|drop|err'` → NIC RX ring drops.
 > * `cat /proc/net/softnet_stat` → column 2 = SoftIRQ drops, column 3 = `time_squeeze` (NAPI ran out of budget mid-burst).
 
@@ -107,8 +107,10 @@ By default, `net.core.rmem_max` is a microscopic **~212 KB** (`212992` bytes). A
 int tune_tcp_low_latency(int fd) {
     int one = 1, busy_us = 50;
     if (setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one)) < 0) return -1;
-    // Requires CAP_NET_ADMIN or net.core.busy_poll sysctl enabled:
-    setsockopt(fd, SOL_SOCKET, SO_BUSY_POLL, &busy_us, sizeof(busy_us));
+    // Older kernels demand CAP_NET_ADMIN to raise this. Covers blocking recv(); epoll_wait() also needs
+    // the net.core.busy_poll sysctl (or EPIOCSPARAMS on newer kernels).
+    if (setsockopt(fd, SOL_SOCKET, SO_BUSY_POLL, &busy_us, sizeof(busy_us)) < 0)
+        perror("SO_BUSY_POLL"); // not fatal, but don't brag about it either
     return 0;
 }
 
@@ -150,6 +152,6 @@ int setup_udp_fixed(int fd, int req_bytes) {
 
 ## Chapter 14 Pocket Summary
 
-* **7 toll booths:** A Linux packet crawls through NIC DMA → RX Ring → MSI-X IRQ → NAPI → `sk_buff` → RSS → TCP/IP → Socket Buffer → `recv()`. Use **`SO_BUSY_POLL`** + IRQ/RSS pinning to cut wakeup jitter.
+* **7 toll booths:** A Linux packet crawls through NIC RSS + DMA → RX Ring → MSI-X IRQ → NAPI → `sk_buff` → TCP/IP → Socket Buffer → `recv()`. Use **`SO_BUSY_POLL`** + IRQ/RSS pinning to cut wakeup jitter.
 * **Kill the 40 ms cliff:** Always set **`TCP_NODELAY`** and batch small frames with `writev()`. Never trust **`TCP_QUICKACK`** to stay on—Linux quietly turns it off behind your back.
 * **Catch silent UDP drops:** Watch **`RcvbufErrors`** in `/proc/net/snmp` (`netstat -su`), raise `net.core.rmem_max`, and **always verify `SO_RCVBUF` with `getsockopt()`** before Linux silently kneecaps you at 212 KB.

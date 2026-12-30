@@ -35,12 +35,12 @@
   <text x="470" y="132" font-family="Consolas, monospace" font-size="12.5" fill="#166534">s0+=a[i]; s1+=a[i+1]; s2+=a[i+2]; s3+=a[i+3];</text>
 
   <g font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">
-    <rect x="470" y="150" width="130" height="28" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="535" y="168" fill="#fffdf7">s0 += a[i]   (4 cyc)</text>
-    <rect x="488" y="186" width="130" height="28" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="553" y="204" fill="#fffdf7">s1 += a[i+1] (4 cyc)</text>
+    <rect x="470" y="150" width="130" height="28" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="535" y="168" fill="#0f172a">s0 += a[i]   (4 cyc)</text>
+    <rect x="488" y="186" width="130" height="28" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="553" y="204" fill="#0f172a">s1 += a[i+1] (4 cyc)</text>
     <rect x="506" y="222" width="130" height="28" rx="4" fill="#e9d5ff" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="571" y="240" fill="#0f172a">s2 += a[i+2] (4 cyc)</text>
-    <rect x="524" y="258" width="130" height="28" rx="4" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="589" y="276" fill="#fffdf7">s3 += a[i+3] (4 cyc)</text>
+    <rect x="524" y="258" width="130" height="28" rx="4" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="589" y="276" fill="#0f172a">s3 += a[i+3] (4 cyc)</text>
   </g>
   <text x="745" y="218" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#15803d" text-anchor="middle">ALL 4 IN FLIGHT</text>
   <text x="745" y="238" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12" fill="#334155" text-anchor="middle">AT ONCE!</text>
-  <text x="652" y="314" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#15803d" text-anchor="middle">4 elements = ~4–5 cycles (use 8 chains to saturate 2 ports!)</text>
+  <text x="652" y="314" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.6" font-weight="800" fill="#15803d" text-anchor="middle">4 elements = ~4–5 cycles (use 8 chains to saturate 2 ports!)</text>
 </svg>

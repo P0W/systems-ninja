@@ -59,7 +59,7 @@ Every local IPC mechanism forces the same ugly trade: **convenience and kernel b
 
 POSIX signals don't wait for a polite pause—they ambush your thread *between any two machine instructions*. Inside a signal handler, you are legally allowed to call **only** **async-signal-safe** functions (listed in `man 7 signal-safety`—minimalists like `write()`, `_exit()`, `sem_post()`, and assigning to `volatile sig_atomic_t`). Dropping `printf()`, `malloc()`, `free()`, or `pthread_mutex_lock()` inside a handler is just scheduling a future postmortem.
 
-> **Modern Linux cheat code:** Use `signalfd()` (or a dedicated thread blocked in `sigwait()`) so signals show up as boring, synchronous file-descriptor events in your `epoll` loop—zero asynchronous ambushes!
+> **Modern Linux cheat code:** **First block the signals with `pthread_sigmask()` in `main()` before spawning any threads** (skip this and SIGTERM still shoots you the old-fashioned way). Then add a `signalfd()` to your `epoll` loop so signals show up as boring, synchronous file-descriptor events—zero asynchronous ambushes! (Or park a thread in `sigwait()` and have it ring an `eventfd`; `sigwait()` doesn't moonlight as a file descriptor.)
 
 When you *do* graduate to `shm_open` + `mmap` for inter-process messaging, the cleanest lock-free primitive in all of systems engineering is the **Single-Producer, Single-Consumer (SPSC) Ring Buffer**:
 
@@ -88,6 +88,10 @@ typedef struct {
     alignas(64) _Atomic uint64_t head;  // Written only by consumer
     alignas(64) uint64_t slots[RING_CAP];
 } spsc_ring_t;
+
+// Two processes? Map it MAP_SHARED, let ONE creator atomic_init() both counters before
+// the peer shows up, and insist on real lock-free atomics: two private locks aren't teamwork.
+_Static_assert(ATOMIC_LONG_LOCK_FREE == 2 && ATOMIC_LLONG_LOCK_FREE == 2, "need lock-free u64");
 
 bool spsc_push(spsc_ring_t *r, uint64_t val) {
     uint64_t t = atomic_load_explicit(&r->tail, memory_order_relaxed);
@@ -138,4 +142,4 @@ void good_handler(int sig) {
 * **`futex` = user-space atomic fast path + kernel sleep slow path.** Never roll a naive user-space spinlock; the second the OS preempts the holder, every spinner turns into an expensive space heater.
 * **IPC latency ladder:** `shm_open` + `mmap` (~100 ns, 0 copies) < `pipe` (~2 µs) < `AF_UNIX` (~3 µs, full-duplex + FD passing) < `127.0.0.1` TCP (~15 µs of pointless networking cosplay).
 * **Signal handlers are live minefields:** stick strictly to async-signal-safe calls (`man 7 signal-safety`), flip `volatile sig_atomic_t`, or funnel signals into `signalfd()`.
-* **SPSC ring buffers** need only power-of-2 masking, `alignas(64)` cache-line isolation on `head`/`tail`, and `acquire`/`release` atomics—no locks, no CAS loops, no drama.
+* **SPSC ring buffers** need only power-of-2 masking, `alignas(64)` cache-line isolation on `head`/`tail`, and `acquire`/`release` atomics (genuinely lock-free ones, in `MAP_SHARED` memory, if two processes share it)—no locks, no CAS loops, no drama.

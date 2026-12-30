@@ -19,21 +19,21 @@
   <text x="46" y="102" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#dc2626">BAD FIELD ORDER (LP64 / x86-64 ABI) — 24 BYTES (11 BYTES OF DEAD AIR)</text>
   <!-- 24 byte blocks -->
   <g font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">
-    <rect x="46"  y="112" width="40"  height="32" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="66"  y="132" fill="#fffdf7">c(1)</text>
+    <rect x="46"  y="112" width="40"  height="32" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="66"  y="132" fill="#0f172a">c(1)</text>
     <rect x="90"  y="112" width="180" height="32" rx="4" fill="#e2e8f0" stroke="#dc2626" stroke-dasharray="4 2" filter="url(#sketch)"/><text x="180" y="132" fill="#b91c1c">7B PADDING</text>
     <rect x="274" y="112" width="220" height="32" rx="4" fill="#e0e7ff" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="384" y="132" fill="#0f172a">price (uint64_t: 8B)</text>
-    <rect x="498" y="112" width="110" height="32" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="553" y="132" fill="#fffdf7">qty (4B)</text>
+    <rect x="498" y="112" width="110" height="32" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="553" y="132" fill="#0f172a">qty (4B)</text>
     <rect x="612" y="112" width="110" height="32" rx="4" fill="#e2e8f0" stroke="#dc2626" stroke-dasharray="4 2" filter="url(#sketch)"/><text x="667" y="132" fill="#b91c1c">4B TAIL PAD</text>
     <text x="786" y="133" fill="#dc2626" font-size="14">24 B</text>
   </g>
 
-  <text x="46" y="172" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#15803d">LARGEST-TO-SMALLEST ORDER — 16 BYTES (ONLY 3B TAIL PAD → 50% MORE ORDERS PER CACHE LINE!)</text>
+  <text x="46" y="172" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13.8" font-weight="800" fill="#15803d">LARGEST-TO-SMALLEST ORDER — 16 BYTES (ONLY 3B TAIL PAD → 50% MORE ORDERS PER CACHE LINE!)</text>
   <g font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">
     <rect x="46"  y="182" width="220" height="32" rx="4" fill="#e0e7ff" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="156" y="202" fill="#0f172a">price (uint64_t: 8B)</text>
-    <rect x="270" y="182" width="110" height="32" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="325" y="202" fill="#fffdf7">qty (4B)</text>
-    <rect x="384" y="182" width="40"  height="32" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="404" y="202" fill="#fffdf7">c(1)</text>
+    <rect x="270" y="182" width="110" height="32" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="325" y="202" fill="#0f172a">qty (4B)</text>
+    <rect x="384" y="182" width="40"  height="32" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="404" y="202" fill="#0f172a">c(1)</text>
     <rect x="428" y="182" width="84"  height="32" rx="4" fill="#f1f5f9" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="470" y="202" fill="#475569">3B pad</text>
-    <text x="560" y="203" fill="#15803d" font-size="14">16 B (4 per 64B line!)</text>
+    <text x="524" y="203" text-anchor="start" fill="#15803d" font-size="14">16 B (4 per 64B line!)</text>
   </g>
 
   <!-- Bottom half: malloc vs Pool -->

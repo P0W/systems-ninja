@@ -44,7 +44,7 @@ Not quite. Sitting around for 40+ cycles waiting on an RFO invalidation receipt 
 
 <div class="diagram-card">
   <img src="assets/ch06-store-buffer-invalidation.svg" alt="Store Buffer and Invalidation Queue causing hardware memory reordering">
-  <div class="diagram-caption">Memory fences aren't mystical compiler incense—they are you grabbing the silicon by the collar and yelling, "Drain your Store Buffer and Invalidation Queue, NOW."</div>
+  <div class="diagram-caption">Memory fences aren't mystical compiler incense—they are you grabbing the silicon by the collar and yelling, "These memory operations do NOT cut the queue." How it enforces that restraining order is silicon's problem.</div>
 </div>
 
 ---
@@ -68,9 +68,9 @@ Better yet: by default, Linux allocates anonymous physical RAM pages on the NUMA
 #include <stdalign.h>
 
 // broken — when aligned to 64B, rx and tx sit 8 bytes apart in the SAME 64B line!
-struct alignas(64) StatsBad {
-    _Atomic uint64_t rx_count; // Thread 0: atomic_fetch_add_explicit(..., memory_order_relaxed)
-    _Atomic uint64_t tx_count; // Thread 1: atomic_fetch_add_explicit(..., memory_order_relaxed)
+struct StatsBad {
+    alignas(64) _Atomic uint64_t rx_count; // Thread 0: atomic_fetch_add_explicit(..., memory_order_relaxed)
+    _Atomic uint64_t tx_count;             // Thread 1: atomic_fetch_add_explicit(..., memory_order_relaxed)
 };
 
 // fixed — each hot writer sits on its own cache line (use 128B on Apple Silicon,

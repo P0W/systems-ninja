@@ -70,7 +70,7 @@
     <text x="670" y="176">Holds ACK! Waits for</text>
     <text x="670" y="191">app reply or 2nd pkt</text>
 
-    <text x="210" y="216" text-anchor="end" fill="#991b1b" font-weight="700">write() #2 blocked!</text>
+    <text x="210" y="216" text-anchor="end" fill="#991b1b" font-weight="700">Body TX stalled!</text>
     <text x="210" y="232" text-anchor="end" fill="#991b1b">1 unACKed pkt in flight</text>
   </g>
 

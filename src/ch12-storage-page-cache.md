@@ -7,7 +7,7 @@
 
 A power supply pops in rack 4. The server reboots cleanly—and your production routing config (`routes.json`) is now a pristine **0 bytes long**. Your app refuses to boot.
 
-"Impossible!" insists the on-call engineer, waving the source code like a restraining order. "We call `open(O_TRUNC)`, `write()`, and `close()`! `write()` returned success *ten minutes* before the power died!"
+"Impossible!" insists the on-call engineer, waving the source code like a restraining order. "We call `open(O_TRUNC)`, `write()`, and `close()`! `write()` returned success *ten whole seconds* before the power died!"
 
 Welcome to Linux storage, where **`write()` is a polite lie**. It does not write to disk; it drops your bytes into kernel RAM (the **Page Cache**) and immediately hands you a thumbs-up while the kernel procrastinates on actual disk I/O. Worse, even if you *had* flushed the file, skipping the temp-file + `fsync()` + `rename()` + **parent directory `fsync()`** ritual means a power cut can still reward you with a zero-byte file, half-written garbage, or a filename that vanished into the void.
 
@@ -26,7 +26,7 @@ Until the sink overflows and Linux loses its patience:
 * **`vm.dirty_background_ratio` (default 10% of available RAM):** Kernel `kworker` flusher threads wake up and start draining dirty pages in the background.
 * **`vm.dirty_ratio` (default 20%):** **Hard throttle.** Your process's next `write()` *blocks synchronously* inside the kernel while the drive gasps through gigabytes of backlog—gifting you sudden **500 ms+ tail-latency spikes** on a totally normal afternoon.
 
-Do the math on a 256 GB server: 10% is **25.6 GB** of sudden writeback slammed onto your disk at once! Replace the ratios with `vm.dirty_background_bytes` and `vm.dirty_bytes` (e.g., 64 MB / 256 MB) so flushes stay small, boring, and predictable.
+Do the math on a 256 GB server with mostly free/reclaimable RAM (that's what the ratios are a percentage *of*): up to **25.6 GB** of dirty data can pile up before background writeback even gets out of bed. That's a trigger, not one monster I/O, but your disk now has 25.6 GB of homework due. Replace the ratios with `vm.dirty_background_bytes` and `vm.dirty_bytes` (e.g., 64 MB / 256 MB) so flushes stay small, boring, and predictable.
 
 <div class="diagram-card">
   <img src="assets/ch12-page-cache-dirty.svg" alt="Linux page cache dirty thresholds, background writeback, hard throttling, and O_DIRECT bypass">
@@ -65,10 +65,10 @@ Crack open all four kernel structs and half of POSIX suddenly stops looking like
 Storage stacks hide **two separate layers of volatile RAM** between your `write()` and real NAND flash: the OS Page Cache *and* the drive's onboard DRAM write cache. Both suffer instant amnesia the moment the PSU dies.
 
 * **`fsync(fd)`** flushes dirty data pages *and* all inode metadata (timestamps, size, permissions), then fires a storage cache flush (`NVMe FLUSH` / `FUA`) to shove those bytes past volatile drive DRAM onto non-volatile NAND.
-* **`fdatasync(fd)`** skips non-essential metadata (like `mtime`/`atime`) when the file's size hasn't changed—cutting IOPS in half for pre-allocated write-ahead logs (WALs).
+* **`fdatasync(fd)`** skips non-essential metadata (like `mtime`/`atime`) when the file's size hasn't changed—so pre-allocated, pre-written write-ahead logs (WALs) can skip journaling a timestamp nobody asked for.
 * **Parent Directory `fsync`:** `rename("cfg.tmp", "cfg.json")` is atomic in RAM, *not* durable on disk until you `open(".", O_RDONLY | O_DIRECTORY)` and `fsync(dir_fd)`! Skip this and the directory entry can evaporate on reboot.
-* **`O_DIRECT`:** Bypasses the Page Cache completely (DMA straight between your user buffer and the NVMe drive). The catch: Linux has zero chill about alignment—your **buffer pointer, file offset, and transfer length** must all align to the drive's logical block size (typically **512 B or 4096 B**—use `posix_memalign(&buf, 4096, len)` or enjoy `EINVAL`).
-* **NVMe Multi-Queue:** Legacy SATA/AHCI jammed every core through 1 single queue of 32 commands behind a lock, like 64 engineers sharing one microwave. NVMe exposes up to **64K Submission/Completion queue pairs**—one lock-free queue per CPU core—so storage throughput actually scales with your silicon.
+* **`O_DIRECT`:** Bypasses the Page Cache completely (DMA straight between your user buffer and the NVMe drive). The catch: Linux has zero chill about alignment—your **buffer pointer, file offset, and transfer length** must all align to whatever your filesystem and drive demand (typically **512 B or 4096 B**—use `posix_memalign(&buf, 4096, len)`). Get it wrong and you win either `EINVAL` or, on some filesystems, a silent reunion with the Page Cache. Kernel 6.1+ will tell you the exact rules via `statx()` + `STATX_DIOALIGN`, where the filesystem supports it.
+* **NVMe Multi-Queue:** Legacy SATA/AHCI jammed every core through 1 single queue of 32 commands behind a lock, like 64 engineers sharing one microwave. NVMe exposes up to **64K Submission/Completion queue pairs**—typically one queue per CPU core, so far fewer elbows at the microwave (not zero locks)—and storage throughput actually scales with your silicon.
 
 <div class="diagram-card">
   <img src="assets/ch12-fsync-crash-safety.svg" alt="Four-step crash-safe file update protocol and volatile cache layers from RAM to NAND">
@@ -79,44 +79,51 @@ Storage stacks hide **two separate layers of volatile RAM** between your `write(
 
 ## 12.4 Zero-Copy I/O: `sendfile()` and `splice()`
 
-Serving a 1 GB file over a socket with a textbook `read()`/`write()` loop commits **4 data copies** (Disk → Page Cache → User Buffer → Socket Buffer → NIC) and **4 context switches** per chunk—trashing your CPU caches and memory bandwidth to babysit bytes your code never even looks at.
+Serving a 1 GB file over a socket with a textbook `read()`/`write()` loop commits **4 data copies** (Disk → Page Cache → User Buffer → Socket Buffer → NIC) and **4 user/kernel mode switches** (popularly miscalled "context switches") per chunk—trashing your CPU caches and memory bandwidth to babysit bytes your code never even looks at.
 
 `sendfile(sock_fd, file_fd, &offset, count)` keeps the payload inside kernel space where it belongs. On NICs with **Scatter-Gather DMA (SG-DMA)**, the kernel doesn't even copy from the Page Cache to the socket buffer—it just hands the NIC page descriptors (`pointer + length`) and lets DMA pull straight out of the Page Cache! For arbitrary fd-to-fd zero-copy (like proxying socket ↔ socket), Linux hands you `splice()`, using an in-kernel pipe as the zero-copy conveyor belt.
 
 <div class="diagram-card">
   <img src="assets/ch12-zero-copy-sendfile.svg" alt="Comparison of traditional read/write 4-copy path versus zero-copy sendfile with scatter-gather DMA">
-  <div class="diagram-caption">sendfile() vaporizes both CPU memcpys and slashes context switches in half. (User-space TLS still has to touch the bytes to encrypt them—unless you offload to kernel TLS / kTLS.)</div>
+  <div class="diagram-caption">sendfile() vaporizes both CPU memcpys and slashes mode switches in half. (User-space TLS still has to touch the bytes to encrypt them—unless you offload to kernel TLS / kTLS.)</div>
 </div>
 
 ### The Proof: Crash-Safe Atomic File Save (C11 / POSIX)
 
 ```c
+#define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <unistd.h>
 
+// tmp and dst are bare filenames inside dir. O_EXCL bounces a second saver using the same tmp:
+// two writers sharing one temp file = atomically published garbage. Use a fresh tmp name per save and sweep
+// leftovers at startup: a power cut orphans the old one, and O_EXCL holds grudges (EEXIST forever).
 int atomic_save(const char *dir, const char *tmp, const char *dst,
                 const void *buf, size_t len) {
-    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
-    if (fd < 0) return -1;
-
-    const char *p = (const char *)buf;
-    for (size_t off = 0; off < len; ) {
-        ssize_t n = write(fd, p + off, len - off);
-        if (n < 0 && errno == EINTR) continue;
-        if (n <= 0) { close(fd); unlink(tmp); return -1; }
-        off += (size_t)n;
-    }
-    int sync_rc = fsync(fd);                             // 1. Data durable
-    int close_rc = close(fd);                            // Always close! Never short-circuit!
-    if (sync_rc < 0 || close_rc < 0) { unlink(tmp); return -1; }
-
-    if (rename(tmp, dst) < 0) { unlink(tmp); return -1; } // 2. Atomic swap (same FS!)
-
     int dfd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (dfd < 0) return -1;
-    int rc = fsync(dfd);                                 // 3. Dir entry durable
+    int fd = openat(dfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+    if (fd < 0) { close(dfd); return -1; }
+
+    const char *p = (const char *)buf;
+    size_t off = 0;
+    while (off < len) {
+        ssize_t n = write(fd, p + off, len - off);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        off += (size_t)n;
+    }
+    int ok = (off == len) && fsync(fd) == 0;             // 1. Data durable
+    if (close(fd) < 0) ok = 0;                           // Always close! Never short-circuit!
+
+    if (!ok || renameat(dfd, tmp, dfd, dst) < 0) {       // 2. Atomic swap (same dir, same FS!)
+        unlinkat(dfd, tmp, 0);
+        close(dfd);
+        return -1;
+    }
+    int rc = fsync(dfd);                                 // 3. Dir entry durable, in the RIGHT dir
     close(dfd);
     return rc;
 }
@@ -128,20 +135,23 @@ int atomic_save(const char *dir, const char *tmp, const char *dst,
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 // broken — stack buffer isn't 4096-byte aligned and 100 bytes isn't a sector
-// multiple; Linux rejects write() with EINVAL!
+// multiple; expect EINVAL (or a sneaky fallback to buffered I/O)!
 ssize_t bad_direct_write(int fd) {
     char buf[100] = "hello";
     return write(fd, buf, sizeof(buf));
 }
 
-// fixed — 4096-byte aligned buffer and sector-multiple size for O_DIRECT
+// fixed — 4096-byte aligned buffer, size AND file offset (fd must not be O_APPEND)
 ssize_t good_direct_write(int fd) {
     void *buf = NULL;
     if (posix_memalign(&buf, 4096, 4096) != 0) return -1;
-    ssize_t n = write(fd, buf, 4096);
+    memset(buf, 0, 4096);      // don't ship yesterday's heap secrets to disk
+    memcpy(buf, "hello", 5);
+    ssize_t n = pwrite(fd, buf, 4096, 0);
     free(buf);
     return n;
 }
@@ -154,5 +164,5 @@ ssize_t good_direct_write(int fd) {
 * **An `fd` is just an index into the 3-table VFS chain (`files_struct` → `struct file` → `inode`, with names in `dentry`).** `dup()`/`fork()` share one `struct file` (and `f_pos` offset); separate `open()` calls get separate cursors; and `unlink()` never frees disk blocks until **both** `i_nlink == 0` and all open `struct file` refcounts drop to `0`.
 * **`write()` only writes to RAM (the Page Cache) and smiles while lying to you.** Tune `vm.dirty_background_bytes` / `vm.dirty_bytes` so writeback storms don't kneecap your tail latency.
 * **Crash-safe file replacement takes all 4 steps:** write temp file → `fsync(file)` → `rename()` → `fsync(parent_dir)`. Use `fdatasync()` for fixed-size WAL appends, and never short-circuit `close()` after `fsync()`.
-* **`O_DIRECT` cuts out the Page Cache** for predictable database I/O, but demands sector-aligned buffers, offsets, and lengths (typically 4096 bytes) or Linux slams the door with `EINVAL`.
+* **`O_DIRECT` cuts out the Page Cache** for predictable database I/O, but demands sector-aligned buffers, offsets, and lengths (4096 bytes is the usual safe bet) or you get `EINVAL`—or a quiet demotion back to buffered I/O.
 * **Use `sendfile()` / `splice()`** to fire bulk bytes between files and sockets without dragging them through user-space RAM for no reason.

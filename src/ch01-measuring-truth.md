@@ -20,7 +20,7 @@ Both of you are looking at the exact same machine. Your dashboard is just commit
 
 ## 1.1 Tail Latency: Where Production Actually Lives
 
-If your service handles **10,000 messages per second**, a **p99.99** (1-in-10,000) stall hits **~1× every second on average**. Calling that an "edge case" is like calling a flat tire every mile a "minor vibration." That's not an edge case—that's your system's resting pulse. *(Rule of thumb: to estimate p99.99 honestly, collect at least $10^6$ samples in a log-bucket histogram like HdrHistogram—not a 500-sample array you averaged in Python.)*
+If your service handles **10,000 messages per second**, a **p99.99** (1-in-10,000) stall hits **~1× every second on average**. Calling that an "edge case" is like calling a flat tire every mile a "minor vibration." That's not an edge case—that's your system's resting pulse. *(Rule of thumb: to estimate p99.99 honestly, collect at least 1 million samples in a log-bucket histogram like HdrHistogram—not a 500-sample array you averaged in Python.)*
 
 <div class="diagram-card">
   <img src="assets/ch01-tail-latency.svg" alt="Average latency vs p99 and p99.99 tail cliff">
@@ -131,7 +131,7 @@ static inline uint64_t rdtsc_end(void) {
 
 Before you "optimize" a single line of code based on vibes, ask the CPU's built-in hardware counters (**PMU** — Performance Monitoring Unit) where the crime actually happened.
 
-*(Note: Most x86 cores only have 4–8 general hardware counters; ask for 20 events at once and `perf` starts time-sharing/multiplexing them, turning hard facts into fuzzy estimates. Keep groups small, or run `perf stat --topdown` on modern Intel/AMD CPUs.)*
+*(Note: Most x86 cores only have 4–8 general hardware counters; ask for 20 events at once and `perf` starts time-sharing/multiplexing them, turning hard facts into fuzzy estimates. Keep groups small, or run `perf stat --topdown` on supported Intel CPUs (`perf stat -M PipelineL1` on AMD Zen, because agreeing on a name would have been too easy).)*
 
 ```bash
 # Group 1 (Pipeline & Branches):
@@ -152,14 +152,14 @@ And when you suspect the OS—not the CPU—is mugging your thread in broad dayl
 
 ```bash
 strace -fc ./my_app                           # Did your "lock-free" hot path make 50,000 syscalls?
-grep ctxt /proc/<pid>/status                  # Sample before & after: rising nonvoluntary_ctxt_switches = preempted!
+grep ctxt /proc/<pid>/task/<tid>/status       # Per thread! Sample before & after: rising nonvoluntary_ctxt_switches = preempted!
 ```
 
 ---
 
 ## Chapter 1 Pocket Summary
 
-* **Mean lies;** collect $\ge 10^6$ samples and report **p50 / p99 / p99.9 / p99.99** (e.g., HdrHistogram). Anyone bragging about their average latency is hiding a body in the tail.
+* **Mean lies;** collect ≥ 1 million samples and report **p50 / p99 / p99.9 / p99.99** (e.g., HdrHistogram). Anyone bragging about their average latency is hiding a body in the tail.
 * **Closed-loop benchmarks hide freezes;** use open-loop pacing (or at minimum scheduled-arrival correction) so your client stops covering for your server.
 * **Never time intervals with `CLOCK_REALTIME`;** use `CLOCK_MONOTONIC_RAW` (verify `clocksource == tsc`), fenced `LFENCE; RDTSC; LFENCE` / `RDTSCP; LFENCE`, or NIC HW timestamps + PTP (`phc2sys`).
 * **Measure with `perf stat` first.** Intuition without hardware counters is just astrology with a compiler.

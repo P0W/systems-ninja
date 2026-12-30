@@ -85,6 +85,6 @@
   <g filter="url(#sketch)">
     <rect x="34" y="360" width="812" height="56" rx="6" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.8"/>
   </g>
-  <text x="50" y="383" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">Watch out for Linux RT Throttling: default sched_rt_runtime_us = 950000 steals 50 ms every 1 sec!</text>
-  <text x="50" y="403" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12" fill="#713f12">If a SCHED_FIFO thread busy-spins, either yield/sleep or tune sched_rt_runtime_us = -1 on isolated cores.</text>
+  <text x="50" y="383" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">Watch out for Linux RT Throttling: spin past 950 ms/sec (sched_rt_runtime_us) and lose up to 50 ms!</text>
+  <text x="50" y="403" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12" fill="#713f12">If a SCHED_FIFO thread busy-spins, either sleep or set sched_rt_runtime_us = -1 (host-wide! Handle with fear).</text>
 </svg>

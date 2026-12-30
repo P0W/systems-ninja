@@ -1,11 +1,11 @@
 # Preface: The Machine Is Laughing at Your Abstractions
 
-> *"It's $O(1)$ and lock-free. What could possibly take 40 milliseconds?"*  
+> *"It's O(1) and lock-free. What could possibly take 40 milliseconds?"*  
 > — **A Senior Engineer 12 Minutes Before Discovering Nagle + Delayed ACK**
 
 ## The 40-Millisecond Mystery That Humbles 15-Year Veterans
 
-Picture this. You have been writing software for over a decade. Your algorithm is $O(1)$. Your code has zero locks. Your unit tests pass in 0.2 milliseconds and your code review got three fire emojis. You deploy it to a shiny 64-core Linux box strapped to a 100 Gbps fiber card.
+Picture this. You have been writing software for over a decade. Your algorithm is O(1). Your code has zero locks. Your unit tests pass in 0.2 milliseconds and your code review got three fire emojis. You deploy it to a shiny 64-core Linux box strapped to a 100 Gbps fiber card.
 
 And then your p99.9 latency graph grows a vertical cliff: **40,000 microseconds.**
 

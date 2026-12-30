@@ -40,7 +40,7 @@ To multiplex thousands of non-blocking FDs without melting your cores:
 
 * **Level-Triggered (LT, default):** "Micro-manager mode." As long as unread bytes sit in the socket buffer, `epoll_wait()` keeps tapping your shoulder. Hard to deadlock—just remember to disarm `EPOLLOUT` the second your send buffer empties, or `epoll_wait()` will wake you 4 million times a second to proudly announce that the socket is *still* writable while your CPU melts to 100%.
 * **Edge-Triggered (`EPOLLET`):** "Speak-once-or-forever-hold-your-peace mode." Fires *only* on a state transition (new data arrives). You **must** pair it with `O_NONBLOCK` and **loop `read()`/`accept()` until `EAGAIN`**—while capping bytes per turn so one firehose client can't starve the other 49,999 sockets (and re-enqueuing any capped FD yourself, because the kernel will not bail you out).
-* **Thundering Herd:** Put 16 worker threads on one shared listening socket and watch a single incoming TCP handshake stampede all 16 threads awake—1 wins `accept()`, 15 faceplant into `EAGAIN` and trudge back to sleep. Kill the stampede with **`EPOLLEXCLUSIVE`** (wakes one waiter) or **`SO_REUSEPORT`** (gives each worker its own kernel accept queue so they stop fighting over the same doorknob).
+* **Thundering Herd:** Put 16 worker threads on one shared listening socket and watch a single incoming TCP handshake stampede all 16 threads awake—1 wins `accept()`, 15 faceplant into `EAGAIN` and trudge back to sleep. Kill the stampede with **`EPOLLEXCLUSIVE`** (wakes *at least* one waiter instead of the whole herd) or **`SO_REUSEPORT`** (gives each worker its own kernel accept queue so they stop fighting over the same doorknob).
 
 <div class="diagram-card">
   <img src="assets/ch13-epoll-lt-vs-et.svg" alt="epoll Level-Triggered repeated readiness notifications versus Edge-Triggered drain-until-EAGAIN trap">
@@ -51,13 +51,13 @@ To multiplex thousands of non-blocking FDs without melting your cores:
 
 ## 13.3 `io_uring`: True Async I/O for Both Disks and Sockets
 
-Why does `epoll` faceplant on disk files? Because `epoll` is **readiness-based**, and the Linux kernel considers regular files *always ready*—which is a hilarious euphemism for *"sure, go ahead and call `read()`, I'll just block your entire event loop synchronously while the NVMe drive fetches the page that wasn't in the Page Cache."*
+Why does `epoll` faceplant on disk files? Because `epoll` is **readiness-based**, and "ready" means nothing for a disk file. `select()`/`poll()` lie and call regular files *always ready*; `epoll_ctl(ADD)` at least has the decency to slam the door with **`EPERM`**. Shrug and call `read()` directly, and the kernel says *"sure, I'll just block your entire event loop synchronously while the NVMe drive fetches the page that wasn't in the Page Cache."*
 
 **`io_uring`** (Linux 5.1+) throws readiness in the trash and delivers true **completion-based** async I/O over two lock-free ring buffers `mmap`'d between user space and the kernel (the exact SPSC ring architecture from Chapter 11):
 
 1. **Submission Queue (SQ):** Your app drops a batch of **SQEs** (`IORING_OP_READ`, `IORING_OP_WRITE`, `IORING_OP_RECV`, `IORING_OP_ACCEPT`, `IORING_OP_FSYNC`) straight into shared memory.
-2. **One batched syscall (`io_uring_enter()`):** Submits 64 operations in a single trip across the Ring 3 / Ring 0 toll booth—or **zero syscalls** on the hot path with **`IORING_SETUP_SQPOLL`**, where a dedicated kernel thread polls your SQ ring directly.
-3. **Registered Buffers & Fixed Files:** Pre-registering buffers (`io_uring_register_buffers`) and FDs (`io_uring_register_files`) skips per-I/O page pinning and FD-table atomic refcounting—because burning cache coherence on `fget`/`fput` for every single I/O is for people who don't read flamegraphs.
+2. **One batched syscall (`io_uring_enter()`):** Submits 64 operations in a single trip across the Ring 3 / Ring 0 toll booth—or **zero syscalls** on the hot path with **`IORING_SETUP_SQPOLL`**, where a dedicated kernel thread polls your SQ ring directly (let it idle too long and it naps, so you owe it one wakeup syscall).
+3. **Registered Buffers & Fixed Files:** Pre-registering buffers (`io_uring_register_buffers`) and FDs (`io_uring_register_files`) skips per-I/O page pinning and FD-table atomic refcounting—because burning cache coherence on `fget`/`fput` for every single I/O is for people who don't read flamegraphs. Registering isn't enough, though: you must actually use them (`io_uring_prep_read_fixed()`, `IOSQE_FIXED_FILE`). Buying a gym membership isn't a workout.
 4. **Completion Queue (CQ):** The kernel drops **CQEs** containing `user_data` + `res` (bytes transferred or `-errno`), and your app harvests them straight from shared RAM with **zero syscalls**.
 
 <div class="diagram-card">
@@ -68,6 +68,7 @@ Why does `epoll` faceplant on disk files? Because `epoll` is **readiness-based**
 ### The Proof: Minimal `io_uring` Async Read (`liburing`, C11)
 
 ```c
+#include <errno.h>
 #include <fcntl.h>
 #include <liburing.h>
 #include <stdio.h>
@@ -83,10 +84,13 @@ int uring_read_once(const char *path, char *buf, unsigned len) {
     struct io_uring_sqe *sqe = io_uring_get_sqe(&ring);
     io_uring_prep_read(sqe, fd, buf, len, 0);          // Queue async disk read
     io_uring_sqe_set_data64(sqe, 0xCAFE);
-    io_uring_submit(&ring);                            // 1 batched syscall
+    if (io_uring_submit(&ring) != 1) {                 // 1 batched syscall
+        close(fd); io_uring_queue_exit(&ring); return -1;
+    }
 
     struct io_uring_cqe *cqe = NULL;
-    int rc = io_uring_wait_cqe(&ring, &cqe);
+    int rc;
+    do rc = io_uring_wait_cqe(&ring, &cqe); while (rc == -EINTR);
     int bytes = (rc == 0) ? cqe->res : rc;             // res >= 0 or -errno
     if (rc == 0) io_uring_cqe_seen(&ring, cqe);
 
@@ -134,5 +138,5 @@ int good_et_read(int fd) {
 
 * **`O_NONBLOCK` + `epoll`** replaces O(N) `select`/`poll` roll calls with an O(1) kernel ready list—scaling to 100K+ idle sockets without setting `%sys` on fire.
 * **`EPOLLET` demands draining until `EAGAIN`** (and re-enqueuing in user space if you hit a fairness budget). Use **`EPOLLEXCLUSIVE`** or **`SO_REUSEPORT`** to stop accept thundering herds from turning 16 workers into a clown car.
-* **`epoll` does NOT do async disk I/O**—regular files always report "ready" and then cheerfully block your entire loop on NVMe misses.
+* **`epoll` does NOT do async disk I/O**—`epoll_ctl()` rejects regular files with `EPERM`, and calling `read()` anyway cheerfully blocks your entire loop on NVMe misses.
 * **`io_uring`** uses two `mmap`'d lock-free rings (`SQ` + `CQ`) to batch—or erase via `SQPOLL`—syscalls for **both** NVMe disks and sockets, with registered buffers/files shaving off the remaining kernel bookkeeping tax.

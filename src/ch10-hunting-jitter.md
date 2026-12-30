@@ -77,7 +77,8 @@ static uint64_t now_ns(void) {
     return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
-// fixed — keep this fd open for the lifetime of your process to lock C0!
+// fixed — keep this fd open for the lifetime of your process to request zero exit latency!
+// (a request, not a padlock: verify residency with turbostat or `cpupower monitor`)
 // (broken: omitting this lets Linux drop idle cores into C6: +100 us spikes!)
 int disable_cstates_pm_qos(void) {
     int fd = open("/dev/cpu_dma_latency", O_RDWR);
@@ -102,7 +103,7 @@ uint64_t measure_max_jitter_ns(void) {
 
 > **Verify with `oslat`, `cyclictest`, & `turbostat`:**
 > * `sudo oslat --cpu-list 2-7 --rtprio 1 --duration 30s` (target: max stall **< 3–5 µs**—anything higher means something is still squatting on your cores)
-> * `sudo cyclictest -m -Sp99 -i200 -D 30s` (exposes C-state and scheduler wake-up latency)
+> * `sudo cyclictest --default-system -m -Sp99 -i200 -D 30s` (exposes C-state and scheduler wake-up latency; without `--default-system`, cyclictest politely bans deep sleep first, then congratulates you on having none)
 > * `sudo turbostat --quiet --show Core,CPU,Avg_MHz,Busy%,Bzy_MHz,C1%,C6%,SMI -i 1` (don't leave the room until `C6% == 0.00` and `SMI == 0`)
 
 ---
@@ -110,5 +111,5 @@ uint64_t measure_max_jitter_ns(void) {
 ## Chapter 10 Pocket Summary
 
 * **An "idle" server is a slow server:** C6 deep sleep slaps you with **80–200 µs** of wakeup latency and wipes L1/L2 clean. Ban deep sleep via `/dev/cpu_dma_latency = 0` (system-wide) or boot flags `intel_idle.max_cstate=0 processor.max_cstate=1` (note: `intel_idle.max_cstate=0` alone just hands the keys to `acpi_idle`!), or `idle=poll` for true C0, and lock the governor to `performance`.
-* **Quarantine your hot cores:** Disable SMT (`nosmt`), boot with `isolcpus`, `nohz_full`, and `rcu_nocbs`, shoot `irqbalance`, and pin every NIC/NVMe IRQ to housekeeping cores.
+* **Quarantine your hot cores:** Disable SMT (`nosmt`), boot with `isolcpus`, `nohz_full`, and `rcu_nocbs`, shoot `irqbalance`, and evict every movable IRQ your hot thread doesn't personally need to housekeeping cores.
 * **Hunt Ring -2 ghosts:** Linux tracers can't see BIOS SMIs; expose them with `hwlatdetect` and `turbostat` (`SMI` column), then prove <5 µs max jitter with `oslat` and `cyclictest`.

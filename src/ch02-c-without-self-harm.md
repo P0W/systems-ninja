@@ -7,7 +7,7 @@
 
 You are a responsible, defensive engineer. You add an overflow guard `if (qty + delta < qty) return -1;` (with signed `int`), run your debug suite (`-O0`), watch every test turn a reassuring shade of green, and ship `-O2` to production.
 
-At 3 AM, an order overflows straight past your guard and fires a **negative quantity** into the exchange. You open the disassembly with trembling hands. **Your `if (qty + delta < qty)` check isn't even in the binary.** The compiler didn't miscompile it—it *legally deleted it*, because signed integer overflow is **Undefined Behavior (UB)**. (The exact same disappearing act happens when an inlined helper dereferences a pointer right before your pious `if (p == NULL)` check.)
+At 3 AM, an order overflows straight past your guard and fires a **negative quantity** into the exchange. You open the disassembly with trembling hands. **Your overflow check isn't in the binary. An impostor is.** The compiler didn't miscompile `if (qty + delta < qty)`—it *legally rewrote it* as `if (delta < 0)`, because signed integer overflow is **Undefined Behavior (UB)** and therefore "can't happen." Your positive overflow strolls straight past. (Write `x + 1 < x` and the whole check vanishes. The same disappearing act happens when an inlined helper dereferences a pointer right before your pious `if (p == NULL)` check.)
 
 > **The Street Analogy (The Malicious Genie Contract):**
 > C is not a safety-checked language. C is a blood oath with a sociopathic lawyer called the optimizer.
@@ -27,10 +27,10 @@ At 3 AM, an order overflows straight past your guard and fires a **negative quan
 
 | Footgun | Why It Explodes | The Clean Fix |
 |---|---|---|
-| **Signed integer overflow** | `int x + 1 < x` is UB → compiler folds check to `false`! | Check bounds before adding, or use `__builtin_add_overflow()` (unsigned wraps modulo $2^N$ instead of UB) |
+| **Signed integer overflow** | `int x + 1 < x` is UB → compiler folds check to `false`! | Check bounds before adding, or use `__builtin_add_overflow()` (unsigned wraps modulo 2<sup>N</sup> instead of UB) |
 | **Strict aliasing violation** | Casting `uint8_t*` buffer directly to `struct Msg*` | Use `memcpy(&msg, buf, sizeof(msg))` (GCC/Clang `-O2` on x86-64 folds it into a single `mov`!) |
 | **`volatile` for threads** | Tells compiler "don't cache in register"—does **NOT** stop CPU reordering or data races! | Use C11 `<stdatomic.h>` (save `volatile` for MMIO hardware registers) |
-| **Uninitialized reads** | Reading an uninitialized local variable is UB (and `{0}` doesn't guarantee zeroed struct padding for `memcmp`) | Initialize locals explicitly; `memset(&m, 0, sizeof(m))` if hashing/comparing raw bytes |
+| **Uninitialized reads** | Reading an uninitialized local variable is UB (and `{0}` doesn't guarantee zeroed struct padding for `memcmp`) | Initialize locals explicitly; for hashing/comparing, go field by field (even `memset` padding can go stale after later writes) |
 
 ```c
 #include <stdint.h>
@@ -81,7 +81,7 @@ _Alignas(64) static struct Order g_order_pool[4096];
 
 ## 2.3 C11 Atomics & Memory Order (Without the PhD Thesis)
 
-If two threads touch the same memory and at least one writes without synchronization, that's a **data race**—which is UB, not "eventual consistency." You don't need a 40-page memory-model monograph to get 99% of C11 atomics right. Just memorize three tiers:
+If two threads touch the same memory without synchronization, at least one writes, and at least one access isn't atomic, that's a **data race**—which is UB, not "eventual consistency." You don't need a 40-page memory-model monograph to get 99% of C11 atomics right. Just memorize three tiers:
 
 1. **`memory_order_relaxed`** — No torn read/write, **zero ordering** of surrounding data (fine for telemetry counters, catastrophic for publishing structs).
 2. **`memory_order_release` + `memory_order_acquire`** — The **baton handoff**. Producer writes payload → `atomic_store_explicit(..., memory_order_release)`. When Consumer's `atomic_load_explicit(..., memory_order_acquire)` *observes that stored value*, all of Producer's prior writes are guaranteed visible.
@@ -112,8 +112,10 @@ void send_all_bad(int fd, const void *buf, size_t n) {
 
 // fixed (for blocking fds) — loop until all bytes are written, retrying EINTR,
 // guarding r == 0 / SSIZE_MAX, and reporting partial progress via *written_out.
+// (Sockets: ignore SIGPIPE or use send(..., MSG_NOSIGNAL), or a dead peer kills *you* before EPIPE shows up.)
 // (Note: on non-blocking fds, EAGAIN/EWOULDBLOCK means "try later"; on read(), r == 0 means EOF.)
 int send_all_good(int fd, const uint8_t *buf, size_t n, size_t *written_out) {
+    if (written_out) *written_out = 0;
     if (n > (size_t)SSIZE_MAX) { errno = EINVAL; return -1; }
     size_t sent = 0;
     while (sent < n) {

@@ -1,15 +1,15 @@
 # Chapter 9 — Cloning, Context Switches & Who Gets the Mic
 
-> *"It's just one tiny `system("gzip ...")` call on a 64 GB process, how long could it possibly take?"*  
+> *"It's just one tiny `fork()` + `exec("gzip")` on a 64 GB process, how long could it possibly take?"*  
 > — **The Linux Scheduler, Right Before Photocopying 16.7 Million Page-Table Entries**
 
 ## The 3 AM Crime Scene
 
 Your in-memory C database holds **64 GB** of red-hot key-value state and hums along at 500,000 requests/sec with an **80 µs p99**. Life is good. Your dashboards are green. You are foolishly considering sleep.
-* Every hour on the hour, a "tiny, harmless" housekeeping routine calls `system("gzip /var/log/audit.log")` to squash a 2 MB log file.
+* Every hour on the hour, a "tiny, harmless" housekeeping routine does a hand-rolled `fork()` + `execvp("gzip", ...)` to squash a 2 MB log file.
 * At the exact top of every hour, your entire 64 GB server **flatlines for 180 milliseconds**, followed by **3 seconds of 400 µs latency spikes** while PagerDuty plays the song of its people.
 
-How did compressing a 2 MB log file kneecap a 64 GB server? Because `system()` calls **`fork()`**—and calling `fork()` inside a multi-GB process is the systems-engineering equivalent of pulling the pin on a latency grenade just to open a bag of chips.
+How did compressing a 2 MB log file kneecap a 64 GB server? Because somebody hand-rolled a **`fork()`**—and calling `fork()` inside a multi-GB process is the systems-engineering equivalent of pulling the pin on a latency grenade just to open a bag of chips. (Even glibc's own `system()` quietly switched to `posix_spawn()` in 2.29. *It* learned.)
 
 > **The Street Analogy:**
 > Imagine a concert stage with one microphone (**a CPU core**).
@@ -22,7 +22,7 @@ How did compressing a 2 MB log file kneecap a 64 GB server? Because `system()` c
 
 Operating systems textbooks love to pat themselves on the back and tell you, *"`fork()` is basically free because Linux uses Copy-on-Write (CoW)!"* That is the kind of polite half-truth written by people who have never been woken up at 3 AM by a 64 GB production process. Yes, Linux skips copying the *data* pages during `fork()`, **but it still has to duplicate your entire page table**—mark every single writable page read-only, and shoot down TLBs across your cores!
 
-On a 64 GB process using 4 KB pages, that's **16.7 million PTEs (~128 MB of page tables)**. Copying 128 MB of kernel page-table metadata locks the parent in carbonite for **50–250+ ms**. And the fun doesn't stop when `fork()` returns: the millisecond your parent resumes and mutates memory, every first write to a shared page traps into the kernel for a **CoW page fault** (+2–10 µs per 4 KB page—or catastrophically worse if Transparent Huge Pages decides your 1-byte write deserves a full 2 MB copy!).
+On a 64 GB process using 4 KB pages, that's **16.7 million PTEs (~128 MB of page tables)**. Copying 128 MB of kernel page-table metadata locks the parent in carbonite for **50–250+ ms**. And the fun doesn't stop when `fork()` returns: the millisecond your parent resumes and mutates memory, every first write to a shared page traps into the kernel for a **CoW page fault** (+2–10 µs per 4 KB page—plus a bonus huge-page **split** if Transparent Huge Pages got involved; kernels before 5.8 could copy the full 2 MB for your 1-byte write!).
 
 <div class="diagram-card">
   <img src="assets/ch09-fork-cow-trap.svg" alt="fork() page-table copy freeze and Copy-on-Write page fault storm vs posix_spawn()">
@@ -56,7 +56,7 @@ Crack open `struct task_struct` and the whole "thread switch vs. process switch"
 
 Ask a developer what a thread context switch costs and they'll recite **~1–3 microseconds** straight from an interview prep blog. That's only the **direct cost**—saving registers, running the kernel's `schedule()`, and swapping kernel stacks. It is also the tip of the iceberg that sinks your tail latency.
 
-The **indirect cost** is the giant slab of frozen water waiting underneath: when Thread B wakes up on a core that Thread A just finished stomping all over, Thread B's hot working set has been **evicted from L1i, L1d, L2, TLB, and the branch predictor (BTB)**. Dragging that state back from L3 and RAM burns **10–200+ microseconds** of crippled IPC—every single time the OS plays musical chairs with your threads.
+The **indirect cost** is the giant slab of frozen water waiting underneath: when Thread B wakes up on a core that Thread A just finished stomping all over, much of Thread B's hot working set may have been **evicted from L1i, L1d, L2, TLB, and the branch predictor (BTB)**. Dragging a displaced working set back from L3 and RAM burns **10–200+ microseconds** of crippled IPC—a bill you risk every time the OS plays musical chairs with your threads.
 
 <div class="diagram-card">
   <img src="assets/ch09-context-switch-cost.svg" alt="Direct 1-3 us context switch cost vs 10-200+ us indirect cold cache refill cost">
@@ -71,7 +71,7 @@ By default, Linux schedules threads under `SCHED_OTHER` using **CFS** (or **EEVD
 
 In ultra-low-latency systems, democracy is the enemy. You do *not* want a log rotator or a cron job politely stealing the microphone from your hot loop. Moving to **`SCHED_FIFO`** (Real-Time priority 1–99) plus CPU pinning (`sched_setaffinity`) shuts down normal timeslice preemptions (though higher-priority RT tasks, hardware IRQs, NMIs, and SMIs can still crash the party). Before you declare victory, survive two classic footguns:
 1. **Priority Inversion:** Low-priority thread **L** grabs a mutex; high-priority `SCHED_FIFO` thread **H** blocks on it; medium-priority thread **M** preempts **L** and starves **H** into the next century! Fix it with **Priority Inheritance (`PTHREAD_PRIO_INHERIT`)** so **L** temporarily inherits **H**'s priority and gets out of the way.
-2. **RT Throttling:** By default, Linux's nanny guardrail `kernel.sched_rt_runtime_us = 950000` forcibly yanks spinning `SCHED_FIFO` threads off the CPU for **50 ms every single second**—even on `isolcpus`! A 50 ms stall every second will turn your latency graph into a comb. Disable it explicitly with `sysctl -w kernel.sched_rt_runtime_us=-1` on dedicated isolated cores.
+2. **RT Throttling:** By default, Linux's nanny guardrail `kernel.sched_rt_runtime_us = 950000` caps RT tasks at 950 ms per second. A `SCHED_FIFO` thread that spins through that budget can get yanked off the CPU for **up to 50 ms until the next refill**—even on `isolcpus`! Do that every second and your latency graph turns into a comb. `sysctl -w kernel.sched_rt_runtime_us=-1` disarms it—but **for the whole machine, not just your isolated cores**. One runaway `SCHED_FIFO` loop on a housekeeping core can now lock you out of your own box, so keep RT spinners off those cores. (Newer kernels, 6.12 included, also reserve CPU time for starving normal tasks via the *fair server*—best fix: leave nothing else runnable on the hot core.)
 
 <div class="diagram-card">
   <img src="assets/ch09-scheduler-eevdf-fifo.svg" alt="Linux EEVDF fair-share scheduling vs SCHED_FIFO real-time pinning and priority inversion">
@@ -84,6 +84,7 @@ In ultra-low-latency systems, democracy is the enemy. You do *not* want a log ro
 
 ```c
 #define _GNU_SOURCE
+#include <errno.h>
 #include <pthread.h>
 #include <spawn.h>
 #include <sys/wait.h>
@@ -102,15 +103,18 @@ int launch_broken(char *const argv[]) {
 int launch_fixed(char *const argv[]) {
     pid_t pid = 0;
     if (posix_spawnp(&pid, argv[0], NULL, NULL, argv, environ) != 0) return -1;
-    int st = 0; return (waitpid(pid, &st, 0) > 0) ? st : -1;
+    int st = 0;
+    while (waitpid(pid, &st, 0) < 0) if (errno != EINTR) return -1;
+    return st;
 }
 
 // fixed — prevent priority inversion when an RT thread shares a mutex
 int init_pi_mutex(pthread_mutex_t *m) {
     pthread_mutexattr_t attr;
-    pthread_mutexattr_init(&attr);
-    pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
-    int rc = pthread_mutex_init(m, &attr);
+    int rc = pthread_mutexattr_init(&attr);
+    if (rc != 0) return rc;
+    rc = pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
+    if (rc == 0) rc = pthread_mutex_init(m, &attr); // no silent downgrade to a plain mutex!
     pthread_mutexattr_destroy(&attr);
     return rc;
 }
@@ -126,4 +130,4 @@ int init_pi_mutex(pthread_mutex_t *m) {
 
 * **`fork()` is a latency grenade on multi-GB processes:** duplicating page tables freezes the parent for tens to hundreds of milliseconds, and the ensuing CoW fault storm finishes the job. Use **`posix_spawn()`**.
 * **Context switches cost ~1–3 µs on paper and 10–200+ µs in reality** once you pay the cold L1/L2, TLB, and branch-predictor tax. Pin 1 hot thread per physical core and stop oversubscribing.
-* **Linux EEVDF/CFS optimizes for fairness, not your p99.99 SLA.** Use `SCHED_FIFO` + core pinning for hard real-time threads, armor shared locks with **`PTHREAD_PRIO_INHERIT`**, and disarm the 50 ms RT-throttling cliff with `kernel.sched_rt_runtime_us=-1`.
+* **Linux EEVDF/CFS optimizes for fairness, not your p99.99 SLA.** Use `SCHED_FIFO` + core pinning for hard real-time threads, armor shared locks with **`PTHREAD_PRIO_INHERIT`**, and disarm the 50 ms RT-throttling cliff with `kernel.sched_rt_runtime_us=-1` (host-wide, so mind your housekeeping cores).

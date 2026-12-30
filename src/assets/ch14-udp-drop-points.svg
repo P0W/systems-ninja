@@ -83,7 +83,7 @@
     <text x="38" y="277" fill="#0369a1">ethtool -S eth0</text>
     <text x="38" y="292">rx_missed_errors</text>
     <text x="38" y="313">Fix:</text>
-    <text x="38" y="328" fill="#15803d">ethtool -G rx 4096</text>
+    <text x="38" y="328" fill="#15803d">ethtool -G eth0 rx 4096</text>
 
     <text x="252" y="262">Check:</text>
     <text x="252" y="277" fill="#0369a1">/proc/net/softnet_stat</text>

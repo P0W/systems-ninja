@@ -26,7 +26,7 @@ Measured on modern x86-64 / ARM64 server silicon (~3.5–4.5 GHz, PCIe Gen4/5, L
 | Linux syscall (`getpid` / empty, KPTI off/on) | **~150–400 ns** | Waiting outside the boss's door (5 min) |
 | Uncontended `pthread_mutex` (futex fast path) | **~15–25 ns** | Turning an unlocked doorknob (20 sec) |
 | Contended `futex` sleep + wake | **~2–10 µs** | Standing in line at the airport coffee kiosk (1–3 hrs) |
-| Thread context switch (direct + cache cold) | **~1.5–5 µs** | Hot-desking and unpacking your backpack again (1 hr) |
+| Thread context switch (direct / with cold caches) | **~1–3 µs / 10–200+ µs** | Hot-desking and unpacking your backpack again (1 hr) |
 | **Kernel-Bypass NIC RTT (DPDK / `ef_vi`)** | **~1–3 µs** | Sprinting across the building (40 min) |
 | **Standard Linux Kernel TCP/UDP stack** | **~8–25 µs** | Commuting across town in rush hour (4–7 hrs) |
 | NVMe Gen4/5 4 KB random read (`io_uring`) | **~15–60 µs** | Short domestic flight with boarding delays (12 hrs) |
@@ -54,11 +54,11 @@ Bookmark this table. Every row maps a 3 AM symptom straight to the single comman
 | **NIC / SoftIRQ stealing my core** | `watch -n 1 "grep -E 'CPU\|eth0' /proc/interrupts"` | IRQ counters rising on your isolated app cores |
 | **SoftIRQ backlog (`NET_RX` / `TIMER`)** | `watch -n 1 cat /proc/softirqs` | Rapid spikes in `NET_RX` or `RCU` on hot cores |
 | **NUMA memory misplacement** | `numastat -p <PID>` & `cat /sys/class/net/eth0/device/numa_node` | Memory allocated on Node 0 while NIC/threads run on Node 1 |
-| **Page faults & THP compaction stalls** | `grep -E 'thp_split\|compact_stall\|pgmajfault' /proc/vmstat` | Incrementing counters aligned with freeze windows |
-| **UDP silent packet drops** | `nstat -az UdpInErrors UdpRcvbufErrors` | Any non-zero increment = `SO_RCVBUF` overflow |
+| **Page faults & THP compaction stalls** | `grep -E 'thp_split\|compact_stall\|pgmajfault' /proc/vmstat` (diff it) | Incrementing counters aligned with freeze windows |
+| **UDP silent packet drops** | `nstat -az UdpInErrors UdpRcvbufErrors` | Rising `UdpRcvbufErrors` = some socket's `SO_RCVBUF` overflowed (netns-wide; `ss -uanm` names names) |
 | **TCP Nagle / retransmits / queues** | `ss -tin '( dport = :9000 or sport = :9000 )'` & `tcpdump -ttt` | 40 ms ACK gaps in `tcpdump`, rising `retrans`, non-zero `Send-Q`/`Recv-Q` |
 | **NIC hardware ring drops** | `ethtool -S eth0 \| grep -iE 'drop\|miss\|err\|fifo\|ovf'` | `rx_missed_errors` / `rx_no_buffer_count` rising → enlarge ring (`ethtool -G`) |
-| **Disk / `fsync()` stalls** | `iostat -xz 1` | High `await` / `w_await` (ms) or `%util` pinned near 100% |
+| **Disk / `fsync()` stalls** | `iostat -xz 1` | High `w_await` / `f_await` (ms) with a growing `aqu-sz` (ignore `%util` on NVMe: 100% means "not napping", not "full") |
 
 ---
 
@@ -95,11 +95,12 @@ uint64_t bits; memcpy(&bits, &price_double, sizeof(bits));
 
 ### 4. Signed Integer Overflow UB (Security & Bounds-Check Vaporizer)
 ```c
-// broken — signed overflow is UB; compiler can optimize `a + b < a` to always false!
+// broken — signed overflow is UB; compiler can rewrite this as `delta < 0` and wave overflow through!
 if (qty + delta < qty) return ERR_OVERFLOW;
 
-// fixed — check before adding, or use unsigned wrap-around arithmetic explicitly
-if (delta > INT64_MAX - qty) return ERR_OVERFLOW;
+// fixed — let the CPU's overflow flag snitch, in both directions (GCC/Clang)
+int64_t sum;
+if (__builtin_add_overflow(qty, delta, &sum)) return ERR_OVERFLOW;
 ```
 
 ### 5. Using `volatile` Instead of C11 `<stdatomic.h>` for Thread Sync
@@ -117,7 +118,9 @@ _Atomic int ready = 0; // writer: atomic_store_explicit(&ready, 1, memory_order_
 n = read(fd, buf, sizeof(buf));
 
 // fixed — drain non-blocking fd in a loop until EAGAIN / EWOULDBLOCK
-while ((n = read(fd, buf, sizeof(buf))) > 0) handle(buf, n);
+while ((n = read(fd, buf, sizeof(buf))) > 0 || (n < 0 && errno == EINTR))
+    if (n > 0) handle(buf, n);
+// n == 0: peer hung up. n < 0: EAGAIN = drained, anything else = real error.
 ```
 
 ### 7. Blindly Trusting `setsockopt(SO_RCVBUF)`
@@ -126,8 +129,9 @@ while ((n = read(fd, buf, sizeof(buf))) > 0) handle(buf, n);
 setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &want_32mb, sizeof(want_32mb));
 
 // fixed — read back with getsockopt() and fail loud if Linux clamped your buffer
-setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &want, sizeof(want));
-getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &got, &len); // require got >= want
+if (setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &want, sizeof(want)) < 0 ||
+    getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &got, &len) < 0 ||
+    got < 2 * want) return -1; // Linux clamps first, THEN doubles
 ```
 
 ### 8. NUMA First-Touch on the Wrong Socket

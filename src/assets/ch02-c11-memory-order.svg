@@ -14,7 +14,7 @@
   <rect width="880" height="390" rx="14" fill="#fffdf7"/>
   <rect width="880" height="390" rx="14" fill="url(#dots)"/>
   <rect x="7" y="7" width="866" height="376" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
-  <text x="28" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" font-weight="800" fill="#0f172a">C11 RELEASE-ACQUIRE: THE ONE-WAY FENCE THAT PREVENTS GARBAGE READS</text>
+  <text x="28" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="18.5" font-weight="800" fill="#0f172a">C11 RELEASE-ACQUIRE: THE ONE-WAY FENCE THAT PREVENTS GARBAGE READS</text>
   <text x="28" y="60" font-family="Consolas, monospace" font-size="13" fill="#475569">volatile is NOT atomic. relaxed does NOT order your payload. Release-Acquire is the baton handoff.</text>
 
   <!-- Producer -->
@@ -27,21 +27,21 @@
   </g>
   <!-- Release fence bar -->
   <rect x="44" y="186" width="318" height="34" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5" filter="url(#sketch)"/>
-  <text x="203" y="208" font-family="Consolas, monospace" font-size="11" font-weight="700" fill="#166534" text-anchor="middle">atomic_store_explicit(&amp;ready, 1, memory_order_release)</text>
+  <text x="203" y="208" font-family="Consolas, monospace" font-size="10.4" font-weight="700" fill="#166534" text-anchor="middle">atomic_store_explicit(&amp;ready, 1, memory_order_release)</text>
   <text x="203" y="248" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12" fill="#475569" text-anchor="middle">"Nothing ABOVE this line may sink BELOW it."</text>
   <text x="203" y="268" font-family="Consolas, monospace" font-size="11.5" fill="#0369a1" text-anchor="middle">x86: free (TSO) | ARM64: STLR</text>
 
   <!-- Synchronizes-with arrow -->
   <path d="M378 203 H496" stroke="#15803d" stroke-width="3" marker-end="url(#arrG)" filter="url(#sketch)"/>
   <rect x="392" y="164" width="96" height="26" rx="5" fill="#dcfce7" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
-  <text x="440" y="181" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#14532d" text-anchor="middle">synchronizes-with</text>
+  <text x="440" y="181" font-family="Consolas, monospace" font-size="9.4" font-weight="700" fill="#14532d" text-anchor="middle">synchronizes-with</text>
 
   <!-- Consumer -->
   <rect x="502" y="84" width="350" height="200" rx="10" fill="#ffffff" stroke="#7e22ce" stroke-width="2" filter="url(#sketch)"/>
   <rect x="502" y="84" width="350" height="30" rx="10" fill="#ede9fe" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/>
   <text x="677" y="104" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#0f172a" text-anchor="middle">THREAD B (CONSUMER)</text>
   <rect x="518" y="128" width="318" height="34" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5" filter="url(#sketch)"/>
-  <text x="677" y="150" font-family="Consolas, monospace" font-size="10.5" font-weight="700" fill="#166534" text-anchor="middle">while (!atomic_load_explicit(&amp;ready, memory_order_acquire))</text>
+  <text x="677" y="150" font-family="Consolas, monospace" font-size="9.0" font-weight="700" fill="#166534" text-anchor="middle">while (!atomic_load_explicit(&amp;ready, memory_order_acquire)) {}</text>
   <g font-family="Consolas, monospace" font-size="13" fill="#1e293b">
     <text x="522" y="196">use(msg.price);  // GUARANTEED 10425</text>
     <text x="522" y="220">use(msg.qty);    // GUARANTEED 500</text>
@@ -52,5 +52,5 @@
   <!-- Bottom comparison bar -->
   <rect x="28" y="304" width="824" height="68" rx="8" fill="#ffffff" stroke="#f472b6" stroke-width="1.5" filter="url(#sketch)"/>
   <text x="48" y="328" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13.5" font-weight="800" fill="#f472b6">THE x86 vs ARM64 TRAP (WHY IT "WORKED ON MY LAPTOP"):</text>
-  <text x="48" y="350" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#1e293b">x86-64 (TSO) preserves Store→Store and Load→Load, so sloppy relaxed publish "works" on your laptop until ARM64 reorders them.</text>
+  <text x="48" y="350" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="11.7" fill="#1e293b">x86-64 (TSO) preserves Store→Store and Load→Load, so sloppy relaxed publish "works" on your laptop until ARM64 reorders them.</text>
 </svg>

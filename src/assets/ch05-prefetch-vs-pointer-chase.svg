@@ -18,8 +18,8 @@
   <rect x="28" y="80" width="824" height="114" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2" filter="url(#sketch)"/>
   <text x="46" y="104" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#15803d">FLAT ARRAY: HARDWARE PREFETCHER READS AHEAD BEFORE YOU EVEN ASK!</text>
   <g font-family="Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle">
-    <rect x="46"  y="120" width="110" height="38" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="101" y="144" fill="#fffdf7">Line 0 (Hit)</text>
-    <rect x="164" y="120" width="110" height="38" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="219" y="144" fill="#fffdf7">Line 1 (Hit)</text>
+    <rect x="46"  y="120" width="110" height="38" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="101" y="144" fill="#0f172a">Line 0 (Hit)</text>
+    <rect x="164" y="120" width="110" height="38" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="219" y="144" fill="#0f172a">Line 1 (Hit)</text>
     <rect x="282" y="120" width="120" height="38" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="342" y="144" fill="#0f172a">Line 2 (Prefetch)</text>
     <rect x="410" y="120" width="120" height="38" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="470" y="144" fill="#0f172a">Line 3 (Prefetch)</text>
     <text x="690" y="144" fill="#166534" font-size="13">RAM latency HIDDEN! ~1 ns/elem</text>
@@ -36,5 +36,5 @@
     <rect x="398" y="254" width="126" height="38" rx="4" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="461" y="278" fill="#0f172a">Node C (RAM)</text>
     <text x="692" y="278" fill="#b91c1c" font-size="12.5">Can't fetch B until A arrives!</text>
   </g>
-  <text x="46" y="318" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#b45309">Zero Memory-Level Parallelism (MLP): CPU sits idle waiting for 1 RAM trip at a time. Flat arrays/open-addressed hash tables win.</text>
+  <text x="46" y="318" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="11.9" fill="#b45309">Zero Memory-Level Parallelism (MLP): CPU sits idle waiting for 1 RAM trip at a time. Flat arrays/open-addressed hash tables win.</text>
 </svg>

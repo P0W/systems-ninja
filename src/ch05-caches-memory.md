@@ -91,6 +91,14 @@ Now chase pointers (`node = node->next`). The CPU **cannot even calculate** the 
 // Allocate a 32 MB matrix as `static` or via `malloc`, NEVER on the stack!
 static uint64_t matrix[N][N];
 
+// Call this BEFORE timing! An untouched .bss matrix is just the kernel's shared zero page
+// in a trench coat, and your "cache miss" benchmark ends up measuring page faults.
+void init_matrix(void) {
+    for (size_t row = 0; row < N; ++row)
+        for (size_t col = 0; col < N; ++col)
+            matrix[row][col] = row ^ col;
+}
+
 // Compile with `-O2 -fno-tree-vectorize` so GCC's `-O3` loop-interchange pass
 // doesn't silently rewrite `sum_col_major` into row-major behind your back!
 

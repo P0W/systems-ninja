@@ -9,7 +9,7 @@ A well-meaning junior engineer writes a "clean, idiomatic" C audit logger that d
 * Engineer A calls `write(fd, &rec, 64)` right inside the `for` loop. Runtime: **~420 milliseconds**.
 * Engineer B copies records into a 64 KB stack buffer and calls `write(fd, buf, 65536)` only when it fills up. Runtime: **~8 milliseconds**—**>50× faster** for the exact same 64 MB of bytes!
 
-Same CPU. Same SSD. Same Linux kernel. The only difference? Engineer A cleared customs at the **Ring 3 → Ring 0 border wall** 1,000,000 times, while Engineer B crossed it **1,024 times**.
+Same CPU. Same SSD. Same Linux kernel. The only difference? Engineer A cleared customs at the **Ring 3 → Ring 0 border wall** 1,000,000 times, while Engineer B crossed it a mere **977 times**.
 
 > **The Street Analogy:**
 > A normal C function call is walking from your living room to your kitchen (~1 second).
@@ -23,11 +23,11 @@ Same CPU. Same SSD. Same Linux kernel. The only difference? Engineer A cleared c
 
 x86-64 CPUs enforce hardware privilege rings because the kernel rightfully trusts your C code about as far as it can throw it: your program lives in unprivileged **Ring 3** (User Space), while Linux runs in privileged **Ring 0** (Kernel Space). Whenever you want I/O, sockets, or memory mappings, `glibc` stuffs the syscall number into `rax` and fires the `syscall` instruction.
 
-Before 2018, a minimal `syscall`/`sysret` round-trip cost a quaint ~50–80 ns. Then **Meltdown** and **Spectre** walked into the room and flipped the table. Linux responded with **KPTI (Kernel Page Table Isolation)**—forcing a `CR3` page-table switch on *every* kernel entry and exit—plus branch-prediction barriers (`IBRS`/`retpoline`) and CPU buffer clears (`verw`). Today, even a do-nothing syscall bills you **~150–400+ ns** up front, plus **indirect cache pollution** as kernel code casually bulldozes your hot L1i/L1d cache lines.
+Before 2018, a minimal `syscall`/`sysret` round-trip cost a quaint ~50–80 ns. Then **Meltdown** and **Spectre** walked into the room and flipped the table. Linux responded with **KPTI (Kernel Page Table Isolation)**—forcing a `CR3` page-table switch on *every* kernel entry and exit on Meltdown-vulnerable CPUs (AMD and newer Intel skip this tollbooth; check `/sys/devices/system/cpu/vulnerabilities/meltdown`)—plus, where needed, branch-prediction barriers (`IBRS`/`retpoline`) and CPU buffer clears (`verw`). On a fully mitigated box, even a do-nothing syscall bills you **~150–400+ ns** up front, plus **indirect cache pollution** as kernel code casually bulldozes your hot L1i/L1d cache lines.
 
 <div class="diagram-card">
   <img src="assets/ch08-syscall-border.svg" alt="Ring 3 to Ring 0 syscall border crossing showing KPTI CR3 switch and Spectre mitigations">
-  <div class="diagram-caption">Every syscall is a full hardware pat-down. Even with PCID hardware support, KPTI + Spectre mitigations make a syscall 100×–200× slower than a plain C function call.</div>
+  <div class="diagram-caption">Every syscall is a full hardware pat-down. Even with PCID hardware support, KPTI + Spectre mitigations can make a syscall 100×–200× slower than a plain C function call.</div>
 </div>
 
 ---
@@ -78,19 +78,20 @@ void log_broken(int fd, const struct Record *recs, size_t n) {
 }
 
 // fixed — batch 1,024 records (64 KB) per write() = ~1,000x fewer syscalls!
+// Uses send_all_good() from Chapter 2: batching 1,024 records also batches the data loss!
 // (For sockets, use sendmmsg()/recvmmsg() or io_uring for the same win.)
-void log_fixed(int fd, const struct Record *recs, size_t n) {
+int log_fixed(int fd, const struct Record *recs, size_t n) {
     uint8_t buf[65536];
     size_t used = 0;
     for (size_t i = 0; i < n; ++i) {
         if (used + sizeof(recs[i]) > sizeof(buf)) {
-            (void)write(fd, buf, used);
+            if (send_all_good(fd, buf, used, NULL) < 0) return -1;
             used = 0;
         }
         memcpy(buf + used, &recs[i], sizeof(recs[i]));
         used += sizeof(recs[i]);
     }
-    if (used > 0) (void)write(fd, buf, used);
+    return used ? send_all_good(fd, buf, used, NULL) : 0;
 }
 ```
 
@@ -102,7 +103,7 @@ void log_fixed(int fd, const struct Record *recs, size_t n) {
 
 ## Chapter 8 Pocket Summary
 
-* **Every `syscall` collects a border tax (~150–400+ ns)** for KPTI `CR3` swaps, Spectre mitigations, and L1/BTB cache eviction.
+* **Every `syscall` collects a border tax (~150–400+ ns)** for KPTI `CR3` swaps (Meltdown-vulnerable CPUs only), Spectre mitigations, and L1/BTB cache eviction.
 * **Lean on vDSO** (`clock_gettime(CLOCK_MONOTONIC)`) for ~15–25 ns Ring 3 timestamps—and verify `current_clocksource` is `tsc`, not some antique fallback.
 * **Batch I/O like your bonus depends on it** (user-space buffers, `writev`, `sendmmsg`/`recvmmsg`, `io_uring`) so syscalls never live inside tight inner loops.
 * **Audit `/proc/interrupts` and `/proc/softirqs`**—unpinned HardIRQs and SoftIRQs will quietly hijack your hottest CPU cores right when the market moves.

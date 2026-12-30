@@ -35,7 +35,7 @@ Hardware devices (like NICs and NVMe drives) reading and writing straight to RAM
 A user-space C library that hands the Linux kernel a pink slip on the network hot path by mapping NIC rings straight into your process and polling them in a ruthless busy-loop. Trades 100% of one CPU core for ~1–3 µs wire-to-wire latency.
 
 **EEVDF (Earliest Eligible Virtual Deadline First)**
-Linux's modern default CPU scheduler (replacing CFS in Linux 6.6+), slicing CPU time with virtual deadlines so latency-sensitive tasks wake up faster. Nice upgrade, still no substitute for pinning hot threads with `isolcpus` and `SCHED_FIFO`.
+Linux's modern default CPU scheduler (replacing CFS in Linux 6.6+), slicing CPU time with virtual deadlines so latency-sensitive tasks wake up faster. Nice upgrade, still no substitute for pinning hot threads (`sched_setaffinity`) onto `isolcpus` cores under `SCHED_FIFO`.
 
 **`epoll` ET / LT (Edge-Triggered vs Level-Triggered)**
 Linux's scalable I/O readiness multiplexer: **LT** keeps nagging you while bytes remain unread; **ET** taps you on the shoulder *once* when fresh bytes arrive. Forget to drain an `EPOLLET` socket until `EAGAIN` and that client will silently hang until the next solar eclipse.
@@ -65,7 +65,7 @@ A single core executing 4–8 independent instructions in the *same* clock cycle
 Linux's modern async I/O interface built on two shared-memory lock-free ring buffers (Submission Queue and Completion Queue) between user space and kernel. Fires thousands of disk or network ops with zero syscalls per I/O in `SQPOLL` mode.
 
 **KPTI (Kernel Page-Table Isolation)**
-The Meltdown mitigation that splits user and kernel page tables, taxing every syscall and interrupt with CR3 switches and PCID pressure. Yet another reason to batch syscalls or fire the kernel entirely.
+The Meltdown mitigation that splits user and kernel page tables, taxing every syscall and interrupt with CR3 switches and PCID pressure on Meltdown-vulnerable CPUs (AMD and newer Intel are excused). Yet another reason to batch syscalls or fire the kernel entirely.
 
 **MESI / MESIF / MOESI**
 The cache-coherence state machines (Modified, Exclusive, Shared, Invalid, plus Forward/Owned) forcing every core's L1/L2 cache to agree on reality. The invisible protocol behind every RFO stall and cross-core latency cliff.
@@ -113,7 +113,7 @@ A Linux real-time scheduling policy where a runnable thread keeps the core until
 CPU vector instructions (SSE, AVX2, AVX-512, ARM NEON) that apply one operation to 4, 8, or 16 numbers simultaneously inside a single wide register. Upgrades linear scans, parsing, and checksums from scalar crawls to memory-bandwidth rockets.
 
 **SMI (System Management Interrupt)**
-A stealth, non-maskable firmware interrupt from the BIOS/motherboard that kidnaps your CPU into invisible SMM mode for hundreds of microseconds — completely undetectable by Linux `perf`. The final boss when you've tuned everything else and still see ghost spikes.
+A stealth, non-maskable firmware interrupt from the BIOS/motherboard that kidnaps your CPU into invisible SMM mode for hundreds of microseconds — invisible to ordinary `perf` profiles, though `perf stat --smi-cost` (Intel), `turbostat`, and `hwlatdetect` will happily testify against it. The final boss when you've tuned everything else and still see ghost spikes.
 
 **SoftIRQ**
 Deferred kernel interrupt work (like `NET_RX` packet processing and `TIMER` callbacks) that runs right after a hardware IRQ — happily preempting your user-space thread on that core. Isolate hot cores and herd IRQs elsewhere so SoftIRQs never photobomb your P99.9.
@@ -122,7 +122,7 @@ Deferred kernel interrupt work (like `NET_RX` packet processing and `TIMER` call
 A tiny per-core hardware queue that absorbs memory writes so the CPU doesn't stall waiting for cache ownership, letting later reads from *other* addresses cut ahead of pending stores. The reason x86 TSO still allows Store-Load reordering unless you drop a barrier (`mfence` / `memory_order_seq_cst`).
 
 **Strict Aliasing**
-The C11 rule (6.5p7) forbidding you from accessing an object through a pointer of an unrelated type (except `char *`). Break it and the optimizer is legally empowered to assume the pointers never overlap and quietly vaporize your logic — use `memcpy()` for type-punning.
+The C11 rule (6.5p7) forbidding you from accessing an object through a pointer of an unrelated type (except character types like `char *`). Break it and the optimizer is legally empowered to assume the pointers never overlap and quietly vaporize your logic — use `memcpy()` for type-punning.
 
 **Tail Latency (P99 / P99.9 / P99.99)**
 The slowest 1%, 0.1%, or 0.01% of requests — which, at 10,000 req/sec, strike 100×, 10×, or 1× *every single second*. Averages tell you how your service feels in a PowerPoint deck; tail latency tells you when you get paged at 3 AM.

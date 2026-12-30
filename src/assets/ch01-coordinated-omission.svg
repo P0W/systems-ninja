@@ -50,9 +50,9 @@
     <rect x="145" y="292" width="60" height="20" rx="3" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="175" y="306" fill="#0f172a">50 ms</text>
     <rect x="218" y="292" width="60" height="20" rx="3" fill="#f97316" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="248" y="306" fill="#0f172a">40 ms</text>
     <rect x="291" y="292" width="60" height="20" rx="3" fill="#f97316" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="321" y="306" fill="#0f172a">30 ms</text>
-    <rect x="364" y="292" width="60" height="20" rx="3" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="394" y="306" fill="#fffdf7">20 ms</text>
-    <rect x="437" y="292" width="60" height="20" rx="3" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="467" y="306" fill="#fffdf7">10 ms</text>
+    <rect x="364" y="292" width="60" height="20" rx="3" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="394" y="306" fill="#0f172a">20 ms</text>
+    <rect x="437" y="292" width="60" height="20" rx="3" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="467" y="306" fill="#0f172a">10 ms</text>
   </g>
-  <text x="325" y="334" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#334155" text-anchor="middle">Wait-until-thaw alone hits 50/40/30/20/10 ms — measured from SCHEDULED arrival, not actual send!</text>
+  <text x="325" y="334" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="10.6" fill="#334155" text-anchor="middle">Wait-until-thaw alone hits 50/40/30/20/10 ms — measured from SCHEDULED arrival, not actual send!</text>
   <text x="675" y="306" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" font-weight="800" fill="#15803d" text-anchor="middle">Honest p99.9!</text>
 </svg>

@@ -39,8 +39,8 @@ The team burns two hours profiling JSON parsing, accusing the load balancer of t
 ```bash
 # Capture microsecond deltas between write packets and ACKs on port 9000
 sudo tcpdump -i eth0 -nn -ttt 'tcp port 9000'
-# Or inspect live socket flags — look for missing 'nodelay'
-ss -tin '( dport = :9000 or sport = :9000 )'
+# Or catch the app (not) setting it at connect time (ss won't show TCP_NODELAY, so don't bother asking)
+sudo strace -f -e trace=setsockopt -p $(pidof rpc_gateway)
 ```
 In `tcpdump`, a tiny 16-byte header packet leaves at `00.000000`, followed by **`00.040012` seconds** of dead archaeological silence, a bare ACK from the peer, and *then* the 120-byte body finally strolls onto the wire.
 
@@ -56,7 +56,7 @@ setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
 // 2. Even better: coalesce header + body into one syscall with writev()
 ```
 
-> **Autopsy Lesson:** Whenever a low-CPU TCP service slams into a suspiciously crisp **40 ms** (Linux) or **200 ms** (BSD/Windows) floor, stop profiling your code and check `TCP_NODELAY` before you even reach for the coffee pot.
+> **Autopsy Lesson:** Whenever a low-CPU TCP service slams into a suspiciously crisp **40 ms** (Linux's favorite, though it can stretch to 200) or **200 ms** (BSD/Windows) floor, stop profiling your code and check `TCP_NODELAY` before you even reach for the coffee pot.
 
 ---
 
@@ -142,22 +142,27 @@ An in-memory C11 order-state service hums along at **15 µs P99** for 59.8 secon
 # 1. Watch clone/fork syscall duration and page faults in real time
 sudo perf trace -p $(pidof orderd) -e clone,fork,vfork --duration 1.0
 
-# 2. Check Transparent Huge Page (THP) splits and direct compaction stalls
-grep -E 'thp_split|compact_stall|pgfault' /proc/vmstat
+# 2. Count orderd's own page faults in 10 ms slices, straight through the freeze (--no-inherit: the forked kid has its own rap sheet)
+sudo perf stat --no-inherit -I 10 -e minor-faults -p $(pidof orderd)
+
+# 3. Diff the host-wide THP split and compaction counters before vs. after the freeze
+grep -E 'thp_split|compact_stall' /proc/vmstat
 ```
-Every 60 seconds, `fork()` itself freezes the parent for **45 ms**, immediately followed by a tsunami of **`thp_split_page`** and minor page faults lasting another **120 ms**.
+Every 60 seconds, `fork()` itself freezes the parent for **45 ms**, immediately followed by a tsunami of `orderd` minor page faults lasting another **120 ms**, while the host-wide **`thp_split_pmd`** counter jumps across the same window.
 
 ### Root Cause
 **`fork()` Copy-on-Write (CoW) Page-Table Copy + Transparent Huge Page (THP) CoW Amplification.**
-Calling `fork()` on a 32 GB resident process forces the kernel to duplicate tens of megabytes of 4 KB page-table entries synchronously inside `fork()`—and then unleashes a hailstorm of **Copy-on-Write (CoW)** faults the microsecond the parent mutates hot pages. Worse, with **THP** set to `always`, CoW faults on 2 MB pages trigger `thp_split_pmd` splits (and background memory **compaction stalls** frantically shuffling RAM to rebuild contiguous 2 MB pages), freezing your hot path solid.
+Calling `fork()` on a 32 GB resident process forces the kernel to duplicate tens of megabytes of 4 KB page-table entries synchronously inside `fork()`—and then unleashes a hailstorm of **Copy-on-Write (CoW)** faults the microsecond the parent mutates hot pages. Worse, with **THP** set to `always`, CoW faults on 2 MB pages trigger `thp_split_pmd` splits, shattering each huge mapping into 512 ordinary entries. The *next* huge-page allocation can then stall on **memory compaction** while the kernel frantically shuffles RAM to find a contiguous 2 MB. Your hot path pays for both.
 
 ### 3-Line Fix
+**Never `fork()` a multi-gigabyte hot-path process.** Stream append-only journal records over a lock-free SPSC ring buffer to a dedicated non-forking writer thread (or a pre-spawned helper process over shared memory).
+
+Only *after* the `fork()` is dead, disable THP to kill split and compaction stalls. Do it while still forking and you've handed `fork()` 512× more page-table entries to photocopy per huge page. Congratulations.
 ```bash
-# 1. Disable THP on latency-critical hosts (immediately + in grub)
+# Disable THP (persist it in grub too), THEN restart the service: existing huge pages don't evict themselves
 echo never | sudo tee /sys/kernel/mm/transparent_hugepage/enabled
 echo never | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
 ```
-And in C11: **never `fork()` a multi-gigabyte hot-path process**. Stream append-only journal records over a lock-free SPSC ring buffer to a dedicated non-forking writer thread (or a pre-spawned helper process over shared memory).
 
 > **Autopsy Lesson:** `fork()` is only "cheap" in 1978 textbooks with 4 MB processes. On a 32 GB low-latency server with THP enabled, `fork()` is a 150 ms stop-the-world GC pause wearing a POSIX trench coat.
 
@@ -173,11 +178,11 @@ At **09:30:00.000 AM** sharp (market open), the multicast market-data feed handl
 
 ### Exact Linux / `perf` Command
 ```bash
-# Check kernel UDP receive buffer errors (incrementing = YOUR socket overflowed!)
+# Check kernel UDP receive buffer errors (host/netns-wide: SOMEBODY's socket overflowed!)
 netstat -su | grep -iE 'packet receive errors|receive buffer errors'
 # Cross-check with nstat and live Recv-Q saturation
 nstat -az UdpInErrors UdpRcvbufErrors
-ss -unap | grep feed_handler
+ss -uanpm | grep -A1 feed_handler   # Recv-Q piling up, or 'd<N>' drops in skmem = it's YOU
 ```
 `UdpRcvbufErrors` jumped by **+142** at 09:30:00. Meanwhile, `getsockopt(SO_RCVBUF)` reveals your buffer is capped at **425,984 bytes** even though your C code proudly requested **32 MB**.
 
@@ -193,8 +198,9 @@ sudo sysctl -w net.core.rmem_max=67108864 net.core.netdev_max_backlog=16384
 ```c
 // 2. Request 32 MB AND verify Linux actually gave it to you!
 int want = 32 * 1024 * 1024, got = 0; socklen_t len = sizeof(got);
-setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &want, sizeof(want));
-getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &got, &len); // assert(got >= want)
+if (setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &want, sizeof(want)) < 0 ||
+    getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &got, &len) < 0 ||
+    got < 2 * want) return -1; // Linux clamps first, THEN doubles. got == want means you got half!
 ```
 *(Also drain the socket in batches with `recvmmsg()` so you amortize syscall overhead during bursts.)*
 
@@ -208,7 +214,7 @@ getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &got, &len); // assert(got >= want)
 Operations upgrades your matching engine from a 1-socket 16-core box to a shiny new **2-socket 64-core EPYC/Xeon monster**. Instead of flying, P50 latency jumps **+35%** and P99.9 **doubles**. Hardware purchasing is now hiding under their desks.
 
 ### Red Herring
-*"New CPU architecture must have weaker single-thread IPC!"* — nope, the new cores actually clock 400 MHz *higher*.
+*"New CPU architecture must have weaker single-thread IPC!"* — nope, pin the same single-threaded benchmark to one socket and the new cores smoke the old ones.
 
 ### Exact Linux / `perf` Command
 ```bash

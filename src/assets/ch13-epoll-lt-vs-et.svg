@@ -78,5 +78,5 @@
     <rect x="26" y="390" width="828" height="48" rx="6" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.8"/>
   </g>
   <text x="40" y="411" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">Thundering Herd Trap: Sharing one listen-FD across N worker epoll loops wakes ALL N workers on 1 accept()!</text>
-  <text x="40" y="430" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">Fix: Use EPOLLEXCLUSIVE (wakes 1 worker) or SO_REUSEPORT (separate listen socket per worker thread).</text>
+  <text x="40" y="430" font-family="'Segoe Print', 'Comic Sans MS', cursive" font-size="12.5" font-weight="700" fill="#713f12">Fix: Use EPOLLEXCLUSIVE (wakes 1+ workers, not all) or SO_REUSEPORT (separate listen socket per worker thread).</text>
 </svg>

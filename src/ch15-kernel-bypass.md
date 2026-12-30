@@ -29,7 +29,7 @@ To go sub-microsecond, you climb down the latency ladder—throwing convenience,
   <div class="diagram-caption">Approximate wire-to-app (or tick-to-trade) latencies on 10/25 GbE colocation gear. OpenOnload keeps POSIX sockets alive on top of Solarflare ef_vi; raw DPDK/ef_vi hands you naked Ethernet frames and wishes you luck.</div>
 </div>
 
-* **XDP / `AF_XDP` (~2–5 µs):** Runs an eBPF program inside the NIC driver *before* `sk_buff` allocation and redirects matching packets zero-copy into a user-space UMEM ring. The civilized compromise—you still keep standard Linux NIC management.
+* **XDP / `AF_XDP` (~2–5 µs):** Runs an eBPF program inside the NIC driver *before* `sk_buff` allocation and redirects matching packets into a user-space UMEM ring (zero-copy if your driver supports it, copy mode if it doesn't). The civilized compromise—you still keep standard Linux NIC management.
 * **DPDK / Solarflare `ef_vi` / OpenOnload (~0.7–2 µs):** Unbinds the NIC from the kernel (or uses Solarflare's user-space VI). **OpenOnload** intercepts POSIX `socket()`/`recv()` via `LD_PRELOAD` and runs a user-space TCP/IP stack; **DPDK** and **`ef_vi`** drop the POSIX theater completely and dump raw L2 frames straight into your C11 lap.
 * **FPGA (~80–300 ns):** Fires PCIe, RAM, and the CPU altogether. The packet enters the SFP+ cage, flows through custom Verilog/VHDL state machines, and exits as an order packet before a Xeon could even finish fetching the first cache line from L3.
 
@@ -41,7 +41,7 @@ How do DPDK and `ef_vi` shave ~10 µs down to **<1 µs**? Three ruthless hardwar
 
 1. **Zero-Copy DMA into User-Space Hugepages:** The NIC's RX/TX descriptor rings are mapped straight into your process's address space via VFIO/IOMMU using **2 MB or 1 GB hugepages** (virtually wiping out TLB misses). Even better, on modern Intel Xeons (**DDIO**), the NIC DMAs packets directly into **L3 cache**, so your CPU doesn't even have to take the scenic route to DRAM.
 2. **Poll-Mode Driver (PMD) at 100% CPU:** Interrupts are dead. One dedicated core—quarantined from the OS scheduler, timer ticks, and RCU callbacks (`isolcpus=... nohz_full=... rcu_nocbs=...`)—spins forever checking a single descriptor status bit in L1/L3 cache. Your ops team will complain that `top` shows 100% CPU; tell them that's what they paid for.
-3. **NIC Hardware Timestamps (`SO_TIMESTAMPING` / PTP):** Calling `clock_gettime()` *after* `recv()` is pure self-deception—it measures when the kernel finally remembered to wake you up, not when the packet hit the wire. Modern NICs carry a **PTP Hardware Clock (PHC)** synced via IEEE 1588 to nanosecond precision, stamping every packet **in silicon** the instant it crosses the MAC/PHY boundary.
+3. **NIC Hardware Timestamps (`SO_TIMESTAMPING` / PTP):** Calling `clock_gettime()` *after* `recv()` is pure self-deception—it measures when the kernel finally remembered to wake you up, not when the packet hit the wire. Modern NICs carry a **PTP Hardware Clock (PHC)** synced via IEEE 1588 (nanosecond *units*; the accuracy is whatever your PTP setup earns), stamping every packet **in silicon** the instant it crosses the MAC/PHY boundary.
 
 <div class="diagram-card">
   <img src="assets/ch15-kernel-vs-bypass-path.svg" alt="Side-by-side comparison of standard Linux kernel networking path versus user-space kernel bypass poll-mode driver">
@@ -84,7 +84,8 @@ typedef struct {
 typedef void (*ApplyFn)(const void *pkt);
 
 // Called on every raw packet from Feed A or Feed B inside the 100% CPU PMD loop.
-// Returns: 0 = duplicate/dropped, 1 = applied in-order, -1 = gap too wide (need TCP replay).
+// Returns: 0 = duplicate (recycle it), 1 = applied in-order, 2 = stashed (we own pkt now! start gap timer),
+//         -1 = gap too wide (need TCP replay).
 int arbitrate_pkt(AbArbitrator *a, uint64_t seq, const void *pkt, ApplyFn apply) {
     if (seq < a->next_seq) return 0; // slower feed duplicate — discard in ~2 cycles
     if (seq == a->next_seq) {
@@ -105,13 +106,23 @@ int arbitrate_pkt(AbArbitrator *a, uint64_t seq, const void *pkt, ApplyFn apply)
     // Copy payload or hold refcount before returning DMA buffer to NIC ring!
     a->slots[seq & REORDER_MASK] = pkt;
     a->seen_mask |= bit;
-    return 0; // stashed; wait (with a short gap timer) for sibling feed or TCP replay
+    return 2; // stashed; wait (with a short gap timer) for sibling feed or TCP replay
 }
 ```
 
 ### `// broken` vs. `// fixed`: Timestamping & Feed Polling
 
 ```c
+#define _GNU_SOURCE
+#include <linux/net_tstamp.h>
+#include <linux/sockios.h>
+#include <net/if.h>
+#include <stdint.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <time.h>
+
 // broken — software timestamp AFTER kernel wakeup + single feed (blind to latency & drops!)
 void poll_broken(int fd_a, uint8_t *buf, size_t cap) {
     ssize_t n = recv(fd_a, buf, cap, 0);          // sleeps in kernel (+5-20 us wakeup!)
@@ -120,13 +131,23 @@ void poll_broken(int fd_a, uint8_t *buf, size_t cap) {
     (void)n;
 }
 
-// fixed — enable NIC hardware PTP timestamps (SO_TIMESTAMPING) + non-blocking A/B poll
-#include <linux/net_tstamp.h>
+// fixed — enable NIC hardware PTP timestamps (SO_TIMESTAMPING)
+int enable_hw_timestamps(int fd, const char *ifname) {
+    // Step 1: wake up the NIC (needs CAP_NET_ADMIN; affects the WHOLE interface, so ask ptp4l first)
+    struct hwtstamp_config cfg = {0};
+    struct ifreq ifr;
+    memset(&ifr, 0, sizeof(ifr));
+    strncpy(ifr.ifr_name, ifname, sizeof(ifr.ifr_name) - 1);
+    ifr.ifr_data = (char *)&cfg;
+    if (ioctl(fd, SIOCGHWTSTAMP, &ifr) < 0) return -1; // read first: ptp4l needs its TX stamps!
+    cfg.rx_filter = HWTSTAMP_FILTER_ALL;               // change RX only, leave tx_type alone
+    if (ioctl(fd, SIOCSHWTSTAMP, &ifr) < 0) return -1;
+    if (cfg.rx_filter == HWTSTAMP_FILTER_NONE) return -1; // driver smiled and did nothing
 
-int enable_hw_timestamps(int fd) {
+    // Step 2: ask the socket to actually hand you the stamps
     int flags = SOF_TIMESTAMPING_RX_HARDWARE | SOF_TIMESTAMPING_RAW_HARDWARE;
     return setsockopt(fd, SOL_SOCKET, SO_TIMESTAMPING, &flags, sizeof(flags));
-    // Read wire-exact ns timestamp from cmsg SCM_TIMESTAMPING via recvmsg() —
+    // Read the NIC timestamp from cmsg SCM_TIMESTAMPING (ts[2]; all zeros = no stamp) via recvmsg() —
     // or directly from the NIC RX descriptor in DPDK / ef_vi!
 }
 ```

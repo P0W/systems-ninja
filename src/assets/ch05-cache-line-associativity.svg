@@ -18,15 +18,15 @@
   <rect x="28" y="80" width="824" height="106" rx="10" fill="#ffffff" stroke="#f1f5f9" filter="url(#sketch)"/>
   <text x="46" y="104" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13.5" font-weight="800" fill="#1e293b">HOW A 64-BIT ADDRESS MAPS INTO L1 DATA CACHE (e.g., 32 KB, 8-Way Set-Associative, 64 Sets)</text>
   <g font-family="Consolas, monospace" font-size="13" font-weight="800" text-anchor="middle">
-    <rect x="46"  y="120" width="430" height="44" rx="5" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="261" y="147" fill="#0f172a">TAG (bits 63..12) — "Which address is this?"</text>
-    <rect x="484" y="120" width="180" height="44" rx="5" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="574" y="147" fill="#fffdf7">SET (bits 11..6) — 0..63</text>
-    <rect x="672" y="120" width="160" height="44" rx="5" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="752" y="147" fill="#fffdf7">OFFSET (5..0) — 0..63</text>
+    <rect x="46"  y="120" width="430" height="44" rx="5" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="261" y="147" fill="#0f172a">TAG (phys bits 51..12) — "Which address is this?"</text>
+    <rect x="484" y="120" width="180" height="44" rx="5" fill="#fef08a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="574" y="147" fill="#0f172a">SET (bits 11..6) — 0..63</text>
+    <rect x="672" y="120" width="160" height="44" rx="5" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="752" y="147" fill="#0f172a">OFFSET (5..0) — 0..63</text>
   </g>
 
   <!-- Conflict miss explanation -->
   <rect x="28" y="204" width="824" height="142" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2" filter="url(#sketch)"/>
   <text x="46" y="228" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="14" font-weight="800" fill="#dc2626">THE 4 KB STRIDE DISASTER (8-WAY SET THRASHING)</text>
-  <text x="46" y="252" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13" fill="#1e293b">Notice bits 11..0 = 4,096 bytes (4 KB). Every address separated by a multiple of 4,096 bytes has the EXACT SAME Set index!</text>
+  <text x="46" y="252" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.3" fill="#1e293b">Notice bits 11..0 = 4,096 bytes (4 KB). Every address separated by a multiple of 4,096 bytes has the EXACT SAME Set index!</text>
 
   <g font-family="Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle">
     <rect x="46"  y="270" width="108" height="34" rx="4" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="100" y="292" fill="#0f172a">addr + 0 KB</text>
@@ -35,7 +35,7 @@
     <text x="408" y="292" fill="#475569">...</text>
     <rect x="430" y="270" width="118" height="34" rx="4" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="489" y="292" fill="#0f172a">addr + 36 KB</text>
     <text x="580" y="292" fill="#b45309" font-size="16">→</text>
-    <rect x="606" y="270" width="226" height="34" rx="4" fill="#fee2e2" stroke="#dc2626" filter="url(#sketch)"/><text x="719" y="292" fill="#991b1b">ALL 10 FIGHT FOR SAME SET (8 ways!)</text>
+    <rect x="606" y="270" width="226" height="34" rx="4" fill="#fee2e2" stroke="#dc2626" filter="url(#sketch)"/><text x="719" y="292" fill="#991b1b" font-size="11.2">ALL 10 FIGHT FOR SAME SET (8 ways!)</text>
   </g>
   <text x="46" y="330" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12.5" fill="#b45309">Your 32 KB L1 is mostly EMPTY, yet one set thrashes! Fix: pad matrix rows (e.g., 2048 → 2056) or tile loops.</text>
 </svg>

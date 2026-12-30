@@ -19,13 +19,13 @@
   <text x="46" y="104" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="13.5" font-weight="800" fill="#dc2626">FALSE SHARING: Separate variables, SAME 64-byte line → Cores fight over ownership!</text>
   <g font-family="Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle">
     <rect x="46"  y="118" width="130" height="36" rx="4" fill="#fecaca" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="111" y="141" fill="#0f172a">cnt[0] (Core 0)</text>
-    <rect x="180" y="118" width="130" height="36" rx="4" fill="#fde68a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="245" y="141" fill="#fffdf7">cnt[1] (Core 1)</text>
+    <rect x="180" y="118" width="130" height="36" rx="4" fill="#fde68a" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="245" y="141" fill="#0f172a">cnt[1] (Core 1)</text>
     <rect x="314" y="118" width="110" height="36" rx="4" fill="#f1f5f9" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="369" y="141" fill="#475569">... 48B ...</text>
     <text x="456" y="141" fill="#16a34a" font-size="15">FIX →</text>
-    <rect x="492" y="118" width="160" height="36" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="572" y="141" fill="#fffdf7">_Alignas(64) cnt0</text>
-    <rect x="664" y="118" width="168" height="36" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="748" y="141" fill="#fffdf7">_Alignas(64) cnt1</text>
+    <rect x="492" y="118" width="160" height="36" rx="4" fill="#bbf7d0" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="572" y="141" fill="#0f172a">_Alignas(64) cnt0</text>
+    <rect x="664" y="118" width="168" height="36" rx="4" fill="#bae6fd" stroke="#1e293b" stroke-width="1.6" filter="url(#sketch)"/><text x="748" y="141" fill="#0f172a">_Alignas(64) cnt1</text>
   </g>
-  <text x="46" y="182" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="12" fill="#334155">Left: 1 single 64B line ping-ponging between Core 0 &amp; Core 1. Right: 2 distinct 64B lines → no false sharing between these counters!</text>
+  <text x="46" y="182" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="11.7" fill="#334155">Left: 1 single 64B line ping-ponging between Core 0 &amp; Core 1. Right: 2 distinct 64B lines → no false sharing between these counters!</text>
 
   <!-- Bottom: NUMA -->
   <rect x="28" y="216" width="824" height="150" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="2" filter="url(#sketch)"/>

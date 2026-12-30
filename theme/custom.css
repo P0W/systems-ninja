@@ -497,6 +497,7 @@ img[alt="Systems Ninja cover"] {
   #menu-bar-hover-placeholder, #mdbook-menu-bar-hover-placeholder,
   #search-wrapper, #mdbook-search-wrapper,
   .nav-chapters, .mobile-nav-chapters,
+  .nav-wrapper, .nav-wide-wrapper,
   .sn-page-header, .sn-page-footer {
     display: none !important;
   }

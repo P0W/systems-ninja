@@ -11,7 +11,7 @@
   <rect width="880" height="390" rx="14" fill="#fffdf7"/>
   <rect width="880" height="390" rx="14" fill="url(#dots)"/>
   <rect x="7" y="7" width="866" height="376" rx="12" fill="none" stroke="#1e293b" stroke-width="2.2" filter="url(#sketch)"/>
-  <text x="28" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="20" font-weight="800" fill="#0f172a">MESI CACHE COHERENCE: WHY TWO CORES WRITING ONE CACHE LINE CRAWL</text>
+  <text x="28" y="38" font-family="'Segoe Print', 'Comic Sans MS', 'Chalkboard SE', cursive" font-size="18.8" font-weight="800" fill="#0f172a">MESI CACHE COHERENCE: WHY TWO CORES WRITING ONE CACHE LINE CRAWL</text>
   <text x="28" y="60" font-family="Consolas, monospace" font-size="12" fill="#475569">Every 64B line in L1 is M, E, S, or I. Writing to S/I requires exclusive ownership (E→M is silent).</text>
 
   <!-- 4 state pills -->
